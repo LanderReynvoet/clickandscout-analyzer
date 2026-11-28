@@ -14,7 +14,7 @@ export function PlayersView({ ctx, playerId }: { ctx: AppCtx; playerId?: string 
   const p = ps.find(x => String(x.ref.number) === playerId) ?? ps[0];
   const lines = useMemo(() => (p ? p.lines.filter(played) : []), [p]);
   const insights = useMemo(() => (p ? playerInsights(tms).filter(i => i.text.startsWith(`#${p.ref.number} `)) : []), [tms, p]);
-  const xs = lines.map(l => matchShort(l.tm));
+  const xs = useMemo(() => lines.map(l => matchShort(l.tm)), [lines]);
 
   const trend = useCallback(() => ({
     ...baseOption(),

@@ -44,10 +44,11 @@ export function MatchView({ ctx, matchId }: { ctx: AppCtx; matchId?: string }) {
   const h = m.header;
   const ownSide = ctx.own && teamKey(h.away) === ctx.own ? 'away' : 'home';
   const [side, setSide] = useState<'home' | 'away'>(ownSide);
-  const tmHome = teamMatch(m, teamKey(h.home))!, tmAway = teamMatch(m, teamKey(h.away))!;
+  const tmHome = useMemo(() => teamMatch(m, teamKey(m.header.home))!, [m]);
+  const tmAway = useMemo(() => teamMatch(m, teamKey(m.header.away))!, [m]);
   const tm: TeamMatch = side === 'home' ? tmHome : tmAway;
   const kH = teamKpis(tmHome), kA = teamKpis(tmAway);
-  const sets = setKpis(tm);
+  const sets = useMemo(() => setKpis(tm), [tm]);
   const lines = playerLines(tm).filter(played);
   const insights = useMemo(() => seasonInsights([tm]), [tm]);
   const mr = m.reports.find(r => r.type === 'matchReport');

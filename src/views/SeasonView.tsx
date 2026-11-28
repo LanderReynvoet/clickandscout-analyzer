@@ -10,14 +10,14 @@ export function matchShort(tm: TeamMatch) { return `${dateFmt(tm.date)} ${tm.isH
 export function SeasonView({ ctx }: { ctx: AppCtx }) {
   const tms = useMemo(() => (ctx.own ? teamMatches(ctx.matches, ctx.own, ctx.label || undefined) : []), [ctx.matches, ctx.own, ctx.label]);
   const teamName = allTeams(ctx.matches).find(t => t.key === ctx.own)?.name ?? '';
-  const ks = tms.map(teamKpis);
+  const ks = useMemo(() => tms.map(teamKpis), [tms]);
   const sum = (f: (k: NonNullable<typeof ks[number]>) => number) => ks.reduce((a, k) => a + (k ? f(k) : 0), 0);
   const wins = tms.filter(t => t.won).length;
   const att = sum(k => k.attTot), rec = sum(k => k.recTot), srv = sum(k => k.srvTot);
   const recPos = rec ? ks.reduce((a, k) => a + (k?.recPos ?? 0) * (k?.recTot ?? 0), 0) / rec : null;
   const recExc = rec ? ks.reduce((a, k) => a + (k?.recExc ?? 0) * (k?.recTot ?? 0), 0) / rec : null;
   const insights = useMemo(() => seasonInsights(tms), [tms]);
-  const xs = tms.map(matchShort);
+  const xs = useMemo(() => tms.map(matchShort), [tms]);
 
   const lineChart = useCallback((series: { name: string; data: (number | null)[] }[], pct = true) => () => ({
     ...baseOption(),
