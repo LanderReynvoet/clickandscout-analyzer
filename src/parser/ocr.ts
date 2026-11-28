@@ -92,8 +92,12 @@ export function recognize(alpha: Uint8Array | Uint8ClampedArray, iw: number, ih:
   const segs = segment(alpha, iw, ih, stride, offset);
   const cands = byIh.get(ih) ?? [];
   let text = '', worst = 0, unknown = 0;
+  // spatie = gat groter dan 0.35 x mediane tekenhoogte (gekalibreerd op referentie-OCR)
+  const maxH = Math.max(0, ...segs.map(s => s.h));
+  const hs = segs.map(s => s.h).filter(h => h >= maxH * 0.5).sort((a, b) => a - b);
+  const medH = hs.length ? hs[hs.length >> 1] : ih;
   for (const s of segs) {
-    if (s.gap > ih * 0.17 && text.length) text += ' ';
+    if (s.gap > medH * 0.35 && text.length) text += ' ';
     const k = key(ih, s.w, s.h, s.t, s.bm);
     const ex = exact.get(k);
     if (ex !== undefined) { text += ex; continue; }
