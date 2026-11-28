@@ -38,13 +38,14 @@ export function seasonInsights(tms: TeamMatch[]): Insight[] {
   if (pos.n >= MIN_ATT && neg.n >= MIN_ATT && pos.kill != null && neg.kill != null) {
     out.push({ level: Math.abs(pos.kill - neg.kill) > 0.15 ? 'warn' : 'info', topic: 'Fases', text: `Kill% na positieve receptie ${pctFmt(pos.kill)} vs. in transitie/negatieve receptie ${pctFmt(neg.kill)} (op basis van ${pos.n + neg.n} herkende pijlen).` });
   }
-  // rotaties
+  // rotaties (efficiëntie = (punt − fout) / aanvallen, zelfde maat als speelplan en focuspunten)
   const rot = arrowsOf(tms, 'rotation');
+  const reff = (x: ReturnType<typeof summarize>) => (x.point - x.error) / x.n;
   const byRot = ['S1', 'S2', 'S3', 'S4', 'S5', 'S6'].map(r => ({ r, s: summarize(rot.filter(a => a.rotation === r)) })).filter(o => o.s.n >= MIN_ATT);
   if (byRot.length >= 3) {
-    const sorted = [...byRot].sort((a, b) => (a.s.kill ?? 0) - (b.s.kill ?? 0));
+    const sorted = [...byRot].sort((a, b) => reff(a.s) - reff(b.s));
     const lo = sorted[0], hi = sorted[sorted.length - 1];
-    out.push({ level: 'warn', topic: 'Rotaties', text: `Zwakste rotatie in aanval: ${lo.r} (kill ${pctFmt(lo.s.kill)}, fout ${pctFmt(lo.s.err)} op ${lo.s.n}); sterkste: ${hi.r} (kill ${pctFmt(hi.s.kill)} op ${hi.s.n}).` });
+    out.push({ level: 'warn', topic: 'Rotaties', text: `Zwakste rotatie in aanval: ${lo.r} (efficiëntie ${pctFmt(reff(lo.s))}, kill ${pctFmt(lo.s.kill)} op ${lo.s.n}); sterkste: ${hi.r} (efficiëntie ${pctFmt(reff(hi.s))} op ${hi.s.n}).` });
   }
   // sets
   const perSet = new Map<number, { pts: number; err: number; blo: number; tot: number }>();

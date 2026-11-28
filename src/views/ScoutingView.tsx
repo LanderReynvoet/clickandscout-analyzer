@@ -1,8 +1,11 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import type { AppCtx } from '../App.tsx';
 import { allTeams, teamMatches, teamKpis, playerSeasons, arrowsOf, summarize, direction, startLane, pctFmt, dateFmt } from '../lib/analysis.ts';
 import { seasonInsights } from '../lib/insights.ts';
-import { Insights, Tile } from '../components/ui.tsx';
+import { Insights, Seg, Tile } from '../components/ui.tsx';
+import { gamePlan } from '../lib/scouting.ts';
+import { SegmentBars } from '../components/Gauges.tsx';
+import { segmentTotals } from '../lib/focus.ts';
 import { Directions } from '../components/Directions.tsx';
 import { ReceptionPanel, DistributionPanel } from '../components/Rotations.tsx';
 import { weakZones, setterTendencies } from '../lib/rotations.ts';
@@ -17,7 +20,14 @@ function top<T>(xs: T[]): { v: T; n: number } | null {
 export function ScoutingView({ ctx, teamId }: { ctx: AppCtx; teamId?: string }) {
   const teams = allTeams(ctx.matches).filter(t => t.key !== ctx.own);
   const team = teams.find(t => t.key === teamId) ?? teams[0];
-  const tms = useMemo(() => (team ? teamMatches(ctx.matches, team.key, ctx.label || undefined) : []), [ctx.matches, team, ctx.label]);
+  const allTms = useMemo(() => (team ? teamMatches(ctx.matches, team.key) : []), [ctx.matches, team]);
+  const labels = [...new Set(allTms.map(t => t.label))];
+  // standaard één matchtype: A-ploeg en reserven zijn verschillende ploegen
+  const defLabel = ctx.label || labels.find(l => /hoofd/i.test(l)) || labels[0] || '';
+  const [labelSel, setLabelSel] = useState<string | null>(null);
+  const label = labelSel ?? defLabel;
+  const tms = useMemo(() => allTms.filter(t => !label || t.label === label), [allTms, label]);
+  const plan = useMemo(() => gamePlan(tms), [tms]);
   const ps = useMemo(() => playerSeasons(tms).filter(p => p.matchesPlayed > 0), [tms]);
   const insights = useMemo(() => seasonInsights(tms), [tms]);
   if (!team) return <div className="card empty">Geen tegenstanders in de data.</div>;
@@ -25,7 +35,7 @@ export function ScoutingView({ ctx, teamId }: { ctx: AppCtx; teamId?: string }) 
   const ks = tms.map(teamKpis).filter(Boolean) as NonNullable<ReturnType<typeof teamKpis>>[];
   const sum = (f: (k: typeof ks[number]) => number) => ks.reduce((a, k) => a + f(k), 0);
   const totAtt = ps.reduce((a, p) => a + p.mr.attack.tot, 0);
-  const byType = arrowsOf(tms, 'type'), serves = arrowsOf(tms, 'serve'), rot = arrowsOf(tms, 'rotation');
+  const byType = arrowsOf(tms, 'type').length ? arrowsOf(tms, 'type') : arrowsOf(tms, 'phase'), serves = arrowsOf(tms, 'serve'), rot = arrowsOf(tms, 'rotation');
   const recs = tms.map(t => t.rec).filter(Boolean) as ReceptionData[];
   const dists = tms.map(t => t.dist).filter(Boolean) as DistributionData[];
   const weak = weakZones(recs);
@@ -48,7 +58,11 @@ export function ScoutingView({ ctx, teamId }: { ctx: AppCtx; teamId?: string }) 
           </div>
           <button className="no-print" onClick={() => window.print()}>Afdrukken / PDF</button>
         </div>
-        <h2 style={{ marginTop: 12 }}>Scoutingrapport · {team.name}</h2>
+        <div className="row spread" style={{ marginTop: 12 }}>
+          <h2 style={{ margin: 0 }}>Scoutingrapport · {team.name}{label ? ` · ${label}` : ''}</h2>
+          {labels.length > 1 && <span className="no-print"><Seg value={label} options={[...labels.map(l => ({ v: l, l })), { v: '', l: 'Alles samen' }]} onChange={v => setLabelSel(v)} /></span>}
+        </div>
+        {labels.length > 1 && !label && <p className="small icon-warn">Let op: verschillende matchtypes samen (bv. A-ploeg en reserven) zijn meestal verschillende ploegen.</p>}
         {ownReports === 0 && <p className="small icon-warn">Van deze ploeg zijn enkel Match Report-gegevens beschikbaar (geen eigen rapporten zoals richtingen). Laad ook hun submap in voor een volledig rapport.</p>}
       </section>
 
@@ -60,7 +74,18 @@ export function ScoutingView({ ctx, teamId }: { ctx: AppCtx; teamId?: string }) 
         <Tile label="Blokpunten" value={sum(k => k.blkPts)} />
       </section>
 
-      <section className="card"><h3>Vaststellingen</h3><Insights items={insights} /></section>
+      {plan.length > 0 && (
+        <section className="card">
+          <h2>Speelplan</h2>
+          <div className="plan">{plan.map(sec => <div key={sec.title}><h4>{sec.title}</h4><ul>{sec.points.map((p, i) => <li key={i}>{p}</li>)}</ul></div>)}</div>
+          <p className="small muted" style={{ marginTop: 8 }}>Automatisch afgeleid uit {tms.length} match(en); hoe meer matchen, hoe betrouwbaarder. Richtingen: "links/rechts" vanuit de aanvaller gezien.</p>
+        </section>
+      )}
+
+      <section className="grid grid-2">
+        <div className="card"><h3>Vaststellingen</h3><Insights items={insights} max={3} /></div>
+        <div className="card"><h3>Hun setverloop</h3><SegmentBars segs={segmentTotals(tms)} /></div>
+      </section>
 
       <section className="card">
         <h3>Aanvallers</h3>
@@ -68,7 +93,7 @@ export function ScoutingView({ ctx, teamId }: { ctx: AppCtx; teamId?: string }) 
           <thead><tr><th className="l">Speler</th><th>Aanvallen</th><th>Aandeel</th><th>Kill</th><th>Eff.</th><th className="l">Hoofdtype</th><th className="l">Voorkeursrichting</th><th>Vanaf pos. 4/3/2</th></tr></thead>
           <tbody>{attackers.map(p => {
             const a = p.mr.attack, mine = byType.filter(x => x.player === p.ref.number);
-            const t = top(mine.map(x => x.category)), d = top(mine.map(direction));
+            const t = top(mine.filter(x => x.source === 'type').map(x => x.category)), d = top(mine.map(direction));
             return (
               <tr key={p.ref.number}>
                 <td className="l">#{p.ref.number} {p.ref.name}</td><td>{a.tot}</td><td>{pctFmt(a.tot / Math.max(1, totAtt))}</td><td>{pctFmt(a.pts / a.tot)}</td><td>{pctFmt((a.pts - a.err - a.blo) / a.tot)}</td>

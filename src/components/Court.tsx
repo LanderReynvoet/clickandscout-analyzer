@@ -39,9 +39,12 @@ export function Court({ arrows, heat = false, title, compact = false }: { arrows
         <line x1={(2 * W) / 3} y1={0} x2={(2 * W) / 3} y2={H} stroke="var(--court-line)" strokeWidth={0.8} />
         <line x1={W / 2} y1={-8} x2={W / 2} y2={H + 8} stroke="var(--net)" strokeWidth={2.5} />
         {arrows.map((a, i) => (
-          <line key={i} x1={X(a.x1)} y1={Y(a.y1)} x2={X(a.x2)} y2={Y(a.y2)} stroke={OUT[a.outcome]} strokeWidth={compact ? 1.2 : 1.6} opacity={0.85} markerEnd={`url(#${id}-${a.outcome})`}>
-            <title>{OUTCOME_LABEL[a.outcome]}</title>
-          </line>
+          <g key={i} opacity={heat ? 0.3 : 0.9}>
+            <line x1={X(a.x1)} y1={Y(a.y1)} x2={X(a.x2)} y2={Y(a.y2)} stroke={OUT[a.outcome]} strokeWidth={compact ? 1.2 : 1.6} markerEnd={`url(#${id}-${a.outcome})`}>
+              <title>{OUTCOME_LABEL[a.outcome]}</title>
+            </line>
+            <circle cx={X(a.x1)} cy={Y(a.y1)} r={compact ? 2 : 2.5} fill={OUT[a.outcome]} />
+          </g>
         ))}
       </svg>
     </div>
@@ -52,7 +55,7 @@ export function CourtLegend({ heat }: { heat?: boolean }) {
   return (
     <div className="legend">
       {(['point', 'error', 'continue'] as const).map(o => <span key={o}><span className="swatch" style={{ background: OUT[o] }} />{OUTCOME_LABEL[o]}</span>)}
-      <span className="muted">Aanvaller/serveerder links, net in het midden{heat ? ' · % = aandeel eindpunten per zone' : ''}</span>
+      <span className="muted">Bolletje = startpunt; aanvaller/serveerder links, net in het midden{heat ? ' · % = aandeel eindpunten per zone' : ''}</span>
     </div>
   );
 }

@@ -29,17 +29,32 @@ export function SymLegend() {
   );
 }
 
-export function Insights({ items }: { items: Insight[] }) {
+export function Insights({ items, max = 4 }: { items: Insight[]; max?: number }) {
   if (!items.length) return <p className="muted">Nog te weinig data voor inzichten.</p>;
   const icon = { good: '▲', warn: '●', info: '◆' } as const;
   const lab = { good: 'sterk punt', warn: 'aandachtspunt', info: 'info' } as const;
-  return (
-    <ul className="insights">
-      {items.map((it, i) => (
-        <li key={i}><span className={`icon-${it.level}`} aria-label={lab[it.level]} title={lab[it.level]}>{icon[it.level]}</span><span className="topic">{it.topic}</span><span>{it.text}</span></li>
-      ))}
-    </ul>
+  const li = (it: Insight, i: number) => (
+    <li key={i}><span className={`icon-${it.level}`} aria-label={lab[it.level]} title={lab[it.level]}>{icon[it.level]}</span><span className="topic">{it.topic}</span><span>{it.text}</span></li>
   );
+  const groups: [string, Insight[]][] = [['Aandachtspunten', items.filter(i => i.level === 'warn')], ['Sterke punten', items.filter(i => i.level === 'good')], ['Ter info', items.filter(i => i.level === 'info')]];
+  return (
+    <div>
+      {groups.filter(([, xs]) => xs.length).map(([title, xs]) => (
+        <div key={title} className="insight-group">
+          <h4>{title} ({xs.length})</h4>
+          <ul className="insights">{xs.slice(0, max).map(li)}</ul>
+          {xs.length > max && <details className="more"><summary>Toon nog {xs.length - max}</summary><ul className="insights" style={{ marginTop: 8 }}>{xs.slice(max).map(li)}</ul></details>}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/** Klasse voor goed/slecht t.o.v. drempels (voor tabelcellen). */
+export function tone(v: number | null | undefined, good: number, bad: number, higherIsBetter = true): string {
+  if (v == null || !Number.isFinite(v)) return '';
+  if (higherIsBetter) return v >= good ? 'good' : v <= bad ? 'bad' : '';
+  return v <= good ? 'good' : v >= bad ? 'bad' : '';
 }
 
 export function Seg<T extends string>({ value, options, onChange }: { value: T; options: { v: T; l: string }[]; onChange: (v: T) => void }) {

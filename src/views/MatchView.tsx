@@ -4,28 +4,32 @@ import { teamMatch, teamKpis, setKpis, playerLines, played, pctFmt, dateFmt, PHA
 import { seasonInsights } from '../lib/insights.ts';
 import { ATTACK_PHASES, type LineupCell } from '../model/types.ts';
 import { Chart, baseOption, cssVar } from '../components/Chart.tsx';
-import { Insights, Seg, SymBar, SymLegend } from '../components/ui.tsx';
+import { Insights, Seg, SymBar, SymLegend, tone } from '../components/ui.tsx';
+import { Butterfly, PhaseGapChart, SegmentBars, type ButterflyRow } from '../components/Gauges.tsx';
+import { phaseGaps, rallyStats, segmentTotals } from '../lib/focus.ts';
 import { Directions } from '../components/Directions.tsx';
 import { ReceptionPanel, DistributionPanel } from '../components/Rotations.tsx';
 import { crossChecks } from '../lib/rotations.ts';
 
 const dur = (d?: string | null) => { const m = d?.match(/^(\d+)\.(\d{2})$/); return m ? `${Number(m[1]) * 60 + Number(m[2])} min` : d ?? ''; };
 
-const KPI_ROWS: [string, (k: Kpis) => string][] = [
-  ['Aanvallen', k => String(k.attTot)],
-  ['Aanvalspunten', k => String(k.attPts)],
-  ['Kill%', k => pctFmt(k.kill)],
-  ['Aanvalsfouten / geblokt', k => `${k.attErr} / ${k.attBlo}`],
-  ['Aanvalsefficiëntie', k => pctFmt(k.attEff)],
-  ['Recepties', k => String(k.recTot)],
-  ['Receptie positief / perfect', k => `${pctFmt(k.recPos)} / ${pctFmt(k.recExc)}`],
-  ['Receptiefouten', k => String(k.recErr)],
-  ['Opslagen', k => String(k.srvTot)],
-  ['Aces / opslagfouten', k => `${k.srvAce} / ${k.srvErr}`],
-  ['Blokpunten', k => String(k.blkPts)],
-  ['Break points (BP)', k => `${k.bp} (${pctFmt(k.bpPct)})`],
-  ['Punten: aanval / blok / ace / fout tgst', k => `${k.won.attack} / ${k.won.block} / ${k.won.serve} / ${k.won.oppErr}`],
-];
+const P = (v: number) => pctFmt(v);
+function compareRows(a: Kpis, b: Kpis, ra: ReturnType<typeof rallyStats>, rb: ReturnType<typeof rallyStats>): ButterflyRow[] {
+  return [
+    { label: 'Side-out % (≈)', a: ra?.soPct ?? null, b: rb?.soPct ?? null, fmt: P },
+    { label: 'Break % (BP/opslag)', a: a.bpPct, b: b.bpPct, fmt: P },
+    { label: 'Aanvalsefficiëntie', a: a.attEff, b: b.attEff, fmt: P },
+    { label: 'Kill %', a: a.kill, b: b.kill, fmt: P },
+    { label: 'Aanvalsfouten + geblokt', a: a.attErr + a.attBlo, b: b.attErr + b.attBlo, higherIsBetter: false },
+    { label: 'Receptie positief', a: a.recPos, b: b.recPos, fmt: P },
+    { label: 'Receptie perfect', a: a.recExc, b: b.recExc, fmt: P },
+    { label: 'Aces', a: a.srvAce, b: b.srvAce },
+    { label: 'Opslagfouten', a: a.srvErr, b: b.srvErr, higherIsBetter: false },
+    { label: 'Blokpunten', a: a.blkPts, b: b.blkPts },
+    { label: 'Punten uit aanval', a: a.won.attack, b: b.won.attack },
+    { label: 'Punten uit fout tgst', a: a.won.oppErr, b: b.won.oppErr },
+  ];
+}
 
 function Lineup({ cells }: { cells: LineupCell[] }) {
   return (
@@ -55,6 +59,7 @@ export function MatchView({ ctx, matchId }: { ctx: AppCtx; matchId?: string }) {
   const insights = useMemo(() => seasonInsights([tm]), [tm]);
   const mr = m.reports.find(r => r.type === 'matchReport');
   const badChecks = useMemo(() => crossChecks(tm).filter(c => !c.ok), [tm]);
+  const gaps = useMemo(() => phaseGaps([tm]), [tm]);
 
   const setChart = useCallback(() => ({
     ...baseOption(),
@@ -85,11 +90,8 @@ export function MatchView({ ctx, matchId }: { ctx: AppCtx; matchId?: string }) {
       {kH && kA && (
         <section className="card">
           <h2>Ploegen vergeleken</h2>
-          <div className="table-wrap"><table>
-            <thead><tr><th></th><th>{h.home}</th><th>{h.away}</th></tr></thead>
-            <tbody>{KPI_ROWS.map(([l, f]) => <tr key={l}><td className="l">{l}</td><td>{f(kH)}</td><td>{f(kA)}</td></tr>)}</tbody>
-          </table></div>
-          <p className="small muted">Aanvalsefficiëntie = (punten − fouten − geblokt) / aanvallen. BP = break points zoals Click&amp;Scout ze telt.</p>
+          <Butterfly left={h.home} right={h.away} rows={compareRows(kH, kA, rallyStats(tmHome), rallyStats(tmAway))} />
+          <p className="small muted" style={{ marginTop: 8 }}>Vet = beste waarde. Aanvalsefficiëntie = (punten − fouten − geblokt) / aanvallen. Side-out ≈ gewonnen punten − break points, gedeeld door de opslagen van de tegenstander.</p>
         </section>
       )}
 
@@ -103,13 +105,18 @@ export function MatchView({ ctx, matchId }: { ctx: AppCtx; matchId?: string }) {
         {sets.length > 0 && <div className="card"><h3>Punten per set · {tm.name}</h3><Chart ariaLabel="Punten per bron per set" option={setChart} /></div>}
       </section>
 
+      <section className="grid grid-2">
+        <div className="card"><h3>Verloop van de sets · {tm.name}</h3><SegmentBars segs={segmentTotals([tm])} /></div>
+        {gaps.length > 0 && <div className="card"><h3>Aanval per fase per speler · {tm.name}</h3><PhaseGapChart gaps={gaps} /></div>}
+      </section>
+
       {sets.length > 0 && (
         <section className="card">
           <h3>Per set · {tm.name}</h3>
           <div className="table-wrap"><table>
             <thead><tr><th>Set</th><th>Score</th><th>Aanval</th><th>Kill%</th><th>Eff.</th><th>Rec.</th><th>Rec. pos</th><th>Opslag</th><th>Aces</th><th>Fouten</th></tr></thead>
             <tbody>{sets.map((k, i) => k && (
-              <tr key={i}><td>{i + 1}</td><td>{tm.setScores[i] ? `${tm.setScores[i].for}-${tm.setScores[i].against}` : ''}</td><td>{k.attTot}</td><td>{pctFmt(k.kill)}</td><td>{pctFmt(k.attEff)}</td><td>{k.recTot}</td><td>{pctFmt(k.recPos)}</td><td>{k.srvTot}</td><td>{k.srvAce}</td><td>{k.srvErr}</td></tr>
+              <tr key={i}><td>{i + 1}</td><td>{tm.setScores[i] ? `${tm.setScores[i].for}-${tm.setScores[i].against}` : ''}</td><td>{k.attTot}</td><td>{pctFmt(k.kill)}</td><td className={tone(k.attEff, 0.35, 0.15)}>{pctFmt(k.attEff)}</td><td>{k.recTot}</td><td className={tone(k.recPos, 0.65, 0.5)}>{pctFmt(k.recPos)}</td><td>{k.srvTot}</td><td>{k.srvAce}</td><td>{k.srvErr}</td></tr>
             ))}</tbody>
           </table></div>
         </section>
@@ -129,15 +136,15 @@ export function MatchView({ ctx, matchId }: { ctx: AppCtx; matchId?: string }) {
                   <td className="l">{p && <Lineup cells={p.lineup} />}</td>
                   <td>{p?.points.tot ?? ''}</td><td>{p?.points.bp ?? ''}</td><td>{p ? (p.points.wl > 0 ? '+' : '') + p.points.wl : ''}</td>
                   <td>{p?.serve.tot || ''}</td><td>{p?.serve.err || ''}</td><td>{p?.serve.pts || ''}</td>
-                  <td>{p?.reception.tot || ''}</td><td>{p?.reception.err || ''}</td><td>{p?.reception.pos != null ? p.reception.pos + '%' : ''}</td><td>{p?.reception.exc != null ? p.reception.exc + '%' : ''}</td>
-                  <td>{p?.attack.tot || ''}</td><td>{p?.attack.err || ''}</td><td>{p?.attack.blo || ''}</td><td>{p?.attack.pts || ''}</td><td>{p?.attack.tot ? pctFmt(p.attack.pts / p.attack.tot) : ''}</td><td>{eff != null ? pctFmt(eff) : ''}</td>
+                  <td>{p?.reception.tot || ''}</td><td>{p?.reception.err || ''}</td><td className={p && p.reception.tot >= 3 ? tone((p.reception.pos ?? 0) / 100, 0.65, 0.5) : ''}>{p?.reception.pos != null ? p.reception.pos + '%' : ''}</td><td>{p?.reception.exc != null ? p.reception.exc + '%' : ''}</td>
+                  <td>{p?.attack.tot || ''}</td><td>{p?.attack.err || ''}</td><td>{p?.attack.blo || ''}</td><td>{p?.attack.pts || ''}</td><td>{p?.attack.tot ? pctFmt(p.attack.pts / p.attack.tot) : ''}</td><td className={p && p.attack.tot >= 5 ? tone(eff, 0.35, 0.15) : ''}>{eff != null ? pctFmt(eff) : ''}</td>
                   <td>{p?.block.pts || ''}</td>
                 </tr>
               );
             })}
           </tbody>
         </table></div>
-        <p className="small muted">Sets: vakje met cijfer = startpositie in die set (blauw = startende spelverdeler), smal vakje = ingevallen. +/− = gewonnen − verloren punten (W-L).</p>
+        <p className="small muted">Groen/rood = sterk/zwak (efficiëntie ≥35% / ≤15%, receptie ≥65% / ≤50%). Sets: vakje met cijfer = startpositie in die set (blauw = startende spelverdeler), smal vakje = ingevallen. +/− = gewonnen − verloren punten (W-L).</p>
       </section>
 
       {tm.gs && (

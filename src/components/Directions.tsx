@@ -12,7 +12,7 @@ export function Directions({ tms, player, modes = ['type', 'phase', 'rotation', 
   const available = modes.filter(m => arrowsOf(tms, m).length > 0);
   const [mode, setMode] = useState<Mode>(available[0] ?? 'type');
   const [cat, setCat] = useState('');
-  const [heat, setHeat] = useState(true);
+  const [heat, setHeat] = useState(false);
   const all = useMemo(() => arrowsOf(tms, mode).filter(a => player == null || mode === 'rotation' || a.player === player), [tms, mode, player]);
   const cats = [...new Set(all.map(a => a.category))];
   const shown = cat && cats.includes(cat) ? all.filter(a => a.category === cat) : all;
@@ -49,7 +49,7 @@ export function Directions({ tms, player, modes = ['type', 'phase', 'rotation', 
               {cats.map(c => <option key={c} value={c}>{CAT_LABEL[c] ?? c}</option>)}
             </select>
           )}
-          <label className="small"><input type="checkbox" checked={heat} onChange={e => setHeat(e.target.checked)} /> zones</label>
+          <label className="small"><input type="checkbox" checked={heat} onChange={e => setHeat(e.target.checked)} /> eindzones tonen</label>
         </div>
       </div>
       <div className="row spread"><CourtLegend heat={heat} /><span className="small ink2">{tot.n} pijlen · punt {pctFmt(tot.kill)} · fout {pctFmt(tot.err)}</span></div>

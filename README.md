@@ -22,12 +22,16 @@ Deze repository bevat geen matchdata.
 3. Kies bovenaan je **eigen ploeg** (wordt automatisch geraden) en eventueel een type match
    (bv. hoofdmatch/reserven).
 4. De tabbladen:
-   - **Seizoen**: kerncijfers, trends per match, herkomst van de punten en automatische inzichten.
+   - **Seizoen**: kerncijfers, trends per match, herkomst van de punten en inzichten (aandachtspunten eerst).
+   - **Focuspunten**: werkpunten van je eigen ploeg gerangschikt op geschat puntenverlies per match, elk met
+     onderbouwing en een trainingsfocus; verloop van de sets per fase (0–8, 8–16, 16–21, 21–einde), aanval per
+     fase per speler, opslag per serveerder (fouten, druk, landingsplaats) en side-out/break per match.
    - **Match**: beide ploegen vergeleken, cijfers per set, spelers met opstelling per set, evaluaties per
      vaardigheid (`= / - ! + #`), aanval per fase, en aanvals-/opslagrichtingen per speler, type en rotatie.
    - **Spelers**: profiel per speler over alle matchen, met evolutie, fases, aanvalstypes en richtingen.
-   - **Tegenstander**: scoutingrapport met aanvallers, zwakke ontvangers, serveerders, aanval per rotatie
-     en richtingen. Afdrukbaar als PDF.
+   - **Tegenstander**: scoutingrapport met bovenaan een **speelplan** (op wie en waar serveren, wat blokken per
+     aanvaller, zwakke rotaties, hun opslag), daarna aanvallers, ontvangers, serveerders, rotaties en richtingen.
+     Standaard per matchtype (A-ploeg en reserven apart). Afdrukbaar als PDF.
    - **Data**: overzicht van welke rapporten per match zijn ingeladen, resultaten van de controles,
      export/import als JSON.
 

@@ -8,10 +8,12 @@ import { MatchView } from './views/MatchView.tsx';
 import { PlayersView } from './views/PlayersView.tsx';
 import { ScoutingView } from './views/ScoutingView.tsx';
 import { DataView } from './views/DataView.tsx';
+import { FocusView } from './views/FocusView.tsx';
 
-export type Tab = 'season' | 'match' | 'players' | 'scouting' | 'import' | 'data';
+export type Tab = 'season' | 'focus' | 'match' | 'players' | 'scouting' | 'import' | 'data';
 const TABS: { id: Tab; label: string }[] = [
   { id: 'season', label: 'Seizoen' },
+  { id: 'focus', label: 'Focuspunten' },
   { id: 'match', label: 'Match' },
   { id: 'players', label: 'Spelers' },
   { id: 'scouting', label: 'Tegenstander' },
@@ -90,6 +92,7 @@ export default function App() {
           tab === 'data' ? <DataView ctx={ctx} onDelete={onDelete} onClear={onClear} onImported={onImported} /> :
           !matches.length ? <div className="card empty"><h2>Nog geen matchen</h2><p>Importeer eerst Click&amp;Scout-PDF's.</p><button className="primary" onClick={() => go('import')}>Naar importeren</button></div> :
           tab === 'season' ? <SeasonView ctx={ctx} /> :
+          tab === 'focus' ? <FocusView ctx={ctx} /> :
           tab === 'match' ? <MatchView ctx={ctx} matchId={id} /> :
           tab === 'players' ? <PlayersView ctx={ctx} playerId={id} /> :
           <ScoutingView ctx={ctx} teamId={id} />}
