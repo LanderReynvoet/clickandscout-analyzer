@@ -118,16 +118,27 @@ export interface DirectionsData extends ParsedReportBase {
   type: 'teamAttackDirections' | 'playerAttackDirections' | 'playerAttackDirectionsByType' | 'playerServeDirections';
   panels: DirectionPanel[];
 }
+/** Zones in DataVolley-nummering vanuit de ploeg zelf (net boven): voor 4 3 2, midden 7 8 9, achter 5 6 1. */
+export const RECEPTION_ZONES = [['4', '3', '2'], ['7', '8', '9'], ['5', '6', '1']] as const;
+/** Aanvalszones: voorlijn 4 3 2, achterlijn 5 6 1. */
+export const ATTACK_ZONES = [['4', '3', '2'], ['5', '6', '1']] as const;
+
+/** Receptie in één zone: pos = positiviteit (+#) %, err = fouten (=), tot = aantal recepties. */
 export interface ReceptionZone { zone: string; pos: number | null; err: number | null; tot: number | null }
+export interface ReceptionLane { lane: 'L' | 'M' | 'R'; pos: number | null; err: number | null }
 export interface ReceptionData extends ParsedReportBase {
   type: 'teamReception';
+  /** per rotatie S1..S6 enkel de zones waar gereceptioneerd werd */
   rotations: { rotation: string; zones: ReceptionZone[] }[];
-  players: { name: string; number: number | null; dots: { x: number; y: number; sym: string }[] }[];
+  /** per ontvanger: positiviteit en fouten per baan (links/midden/rechts) */
+  players: { name: string; number: number | null; lanes: ReceptionLane[] }[];
 }
+/** Aanvallen na positieve receptie in één aanvalszone: tot = aantal, eff = efficiëntie %, kill = punt %. */
+export interface DistributionZone { zone: string; tot: number; eff: number | null; kill: number | null }
 export interface DistributionData extends ParsedReportBase {
   type: 'teamDistribution';
-  // zone-statistieken per scope (Match/Set n) en rotatie — enkel wat herkend kon worden
-  panels: { scope: string; rotation: string; zones: { zone: string; tot: number | null; eff: number | null; pts: number | null }[] }[];
+  /** per scope (Match / Set n) en rotatie */
+  panels: { scope: string; rotation: string; zones: DistributionZone[] }[];
 }
 
 export type ParsedReport = MatchReportData | GeneralStatsData | AttackStatsData | DirectionsData | ReceptionData | DistributionData;

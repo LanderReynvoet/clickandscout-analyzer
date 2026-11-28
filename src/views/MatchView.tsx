@@ -6,6 +6,8 @@ import { ATTACK_PHASES, type LineupCell } from '../model/types.ts';
 import { Chart, baseOption, cssVar } from '../components/Chart.tsx';
 import { Insights, Seg, SymBar, SymLegend } from '../components/ui.tsx';
 import { Directions } from '../components/Directions.tsx';
+import { ReceptionPanel, DistributionPanel } from '../components/Rotations.tsx';
+import { crossChecks } from '../lib/rotations.ts';
 
 const dur = (d?: string | null) => { const m = d?.match(/^(\d+)\.(\d{2})$/); return m ? `${Number(m[1]) * 60 + Number(m[2])} min` : d ?? ''; };
 
@@ -52,6 +54,7 @@ export function MatchView({ ctx, matchId }: { ctx: AppCtx; matchId?: string }) {
   const lines = playerLines(tm).filter(played);
   const insights = useMemo(() => seasonInsights([tm]), [tm]);
   const mr = m.reports.find(r => r.type === 'matchReport');
+  const badChecks = useMemo(() => crossChecks(tm).filter(c => !c.ok), [tm]);
 
   const setChart = useCallback(() => ({
     ...baseOption(),
@@ -170,6 +173,24 @@ export function MatchView({ ctx, matchId }: { ctx: AppCtx; matchId?: string }) {
           </table></div>
           <p className="small muted">Per cel: aantal · kill% / efficiëntie (Click&amp;Scout E% = #% − /% − =%).</p>
         </section>
+      )}
+
+      {tm.rec && (
+        <section className="card">
+          <h3>Receptie per rotatie en zone · {tm.name}</h3>
+          <ReceptionPanel recs={[tm.rec]} />
+        </section>
+      )}
+
+      {tm.dist && (
+        <section className="card">
+          <h3>Spelverdeling per rotatie · {tm.name}</h3>
+          <DistributionPanel dists={[tm.dist]} />
+        </section>
+      )}
+
+      {badChecks.length > 0 && (
+        <section className="card"><p className="small icon-warn">Controle tussen rapporten mislukt: {badChecks.map(c => c.msg).join(' · ')}</p></section>
       )}
 
       <section className="card"><h3>Richtingen · {tm.name}</h3><Directions key={tm.key + m.id} tms={[tm]} /></section>

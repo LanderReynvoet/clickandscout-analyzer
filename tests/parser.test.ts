@@ -6,7 +6,11 @@ import path from 'node:path';
 import * as pdfjs from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { readPdf } from '../src/parser/pdf.ts';
 import { parseReport } from '../src/parser/reports.ts';
-import type { MatchReportData, GeneralStatsData, AttackStatsData, DirectionsData, ParsedReport } from '../src/model/types.ts';
+import type { MatchReportData, GeneralStatsData, AttackStatsData, DirectionsData, ParsedReport, ReceptionData, DistributionData } from '../src/model/types.ts';
+import { parseBarLabel } from '../src/parser/graphics.ts';
+import { mergeIntoMatches } from '../src/lib/merge.ts';
+import { teamMatch, teamKey } from '../src/lib/analysis.ts';
+import { crossChecks } from '../src/lib/rotations.ts';
 
 const ROOT = path.resolve(__dirname, '../samples');
 const files: string[] = [];
@@ -74,5 +78,49 @@ describe.skipIf(!has)('Click&Scout parser (lokale samples)', () => {
     }
     expect(Math.abs(arrows - expTot) / expTot).toBeLessThan(0.08);
     expect(Math.abs(points - expPts) / expPts).toBeLessThan(0.15);
+  });
+
+  it('Team Reception hoofdmatch: zones per rotatie en banen per ontvanger', async () => {
+    const r = await load(/Hoofdmatch\/Click&Scout - Team Reception VCK/) as ReceptionData;
+    expect(r.rotations.map(x => x.rotation)).toEqual(['S1', 'S6', 'S5', 'S4', 'S3', 'S2']);
+    expect(r.rotations[0].zones).toEqual([
+      { zone: '4', pos: 100, err: 0, tot: 1 }, { zone: '7', pos: 100, err: 0, tot: 3 }, { zone: '8', pos: 100, err: 0, tot: 6 },
+    ]);
+    expect(r.rotations[2].zones.find(z => z.zone === '8')).toEqual({ zone: '8', pos: 57, err: 1, tot: 7 });
+    expect(r.rotations[2].zones.find(z => z.zone === '6')).toEqual({ zone: '6', pos: 0, err: 1, tot: 1 });
+    const p11 = r.players.find(p => p.number === 11)!;
+    expect(p11.lanes.map(l => l.pos)).toEqual([89, 57, 50]);
+  });
+
+  it('Team Distribution hoofdmatch: aanvalszones per scope en rotatie', async () => {
+    const d = await load(/Hoofdmatch\/Click&Scout - Team Distribution VCK/) as DistributionData;
+    expect(new Set(d.panels.map(p => p.scope))).toEqual(new Set(['Match', 'Set 1', 'Set 2', 'Set 3']));
+    const m1 = d.panels.find(p => p.scope === 'Match' && p.rotation === 'S1')!;
+    expect(m1.zones).toEqual([{ zone: '4', tot: 7, eff: 28, kill: 28 }, { zone: '3', tot: 3, eff: 66, kill: 66 }]);
+    const s2 = d.panels.find(p => p.scope === 'Set 2' && p.rotation === 'S1')!;
+    expect(s2.zones).toEqual([{ zone: '3', tot: 2, eff: 50, kill: 50 }]);
+  });
+
+  it('receptie en distributie kloppen met Match Report / General / Attack Statistics', async () => {
+    const reps: ParsedReport[] = [];
+    for (const f of files) reps.push(parseReport(await readPdf(pdfjs as never, new Uint8Array(fs.readFileSync(f))), path.basename(f)));
+    let n = 0;
+    for (const m of mergeIntoMatches([], reps)) for (const t of [m.header.home, m.header.away]) {
+      const cs = crossChecks(teamMatch(m, teamKey(t))!);
+      n += cs.length;
+      expect(cs.filter(c => !c.ok), `${m.header.label} ${t}`).toEqual([]);
+    }
+    expect(n).toBeGreaterThan(4);
+  }, 120_000);
+});
+
+describe('labels van aanvalsbalken', () => {
+  it('splitst aaneengeplakte getallen', () => {
+    expect(parseBarLabel(['1', '100100'])).toEqual({ tot: 1, eff: 100, kill: 100 });
+    expect(parseBarLabel(['2', '50', '50'])).toEqual({ tot: 2, eff: 50, kill: 50 });
+    expect(parseBarLabel(['1', '-', '-'])).toEqual({ tot: 1, eff: 0, kill: 0 });
+    expect(parseBarLabel(['3', '-33', '-'])).toEqual({ tot: 3, eff: -33, kill: 0 });
+    expect(parseBarLabel(['12', '2550'])).toEqual({ tot: 12, eff: 25, kill: 50 });
+    expect(parseBarLabel(['7', '99', '99'])).toBeNull();
   });
 });

@@ -1,7 +1,7 @@
 // Analyse-laag: kerncijfers per ploeg/match/speler, aggregatie over matchen, pijlen en inzichten.
 import type {
   Arrow, AttackStatsData, DirectionsData, GeneralStatsData, Match, MatchReportData, MRLine, MRPlayer, MRTeam,
-  PlayerAttackPhases, PlayerSkills, SkillLine, Sym, AttackPhase,
+  PlayerAttackPhases, PlayerSkills, SkillLine, Sym, AttackPhase, ReceptionData, DistributionData,
 } from '../model/types.ts';
 import { SYMBOLS } from '../model/types.ts';
 import { teamKey } from '../model/teams.ts';
@@ -38,6 +38,7 @@ export interface TeamMatch {
   mr?: MRTeam; oppMr?: MRTeam;
   gs?: GeneralStatsData; as?: AttackStatsData;
   byType?: DirectionsData; playerDirs?: DirectionsData; teamDirs?: DirectionsData; serveDirs?: DirectionsData;
+  rec?: ReceptionData; dist?: DistributionData;
 }
 
 export function teamMatch(m: Match, key: string): TeamMatch | null {
@@ -57,6 +58,7 @@ export function teamMatch(m: Match, key: string): TeamMatch | null {
     gs: mine('generalStatistics'), as: mine('attackStatistics'),
     byType: mine('playerAttackDirectionsByType'), playerDirs: mine('playerAttackDirections'),
     teamDirs: mine('teamAttackDirections'), serveDirs: mine('playerServeDirections'),
+    rec: mine('teamReception'), dist: mine('teamDistribution'),
   };
 }
 

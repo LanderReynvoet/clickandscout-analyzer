@@ -150,3 +150,8 @@ td.dim { color: var(--muted); }
   .app-header { position: static; }
   td.l, th.l, td:first-child { white-space: normal; min-width: 90px; }
 }
+
+/* receptie/distributie per rotatie */
+.rot-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
+.rot-grid figure { margin: 0; }
+.rot-grid figcaption { font-size: 0.8rem; color: var(--ink-2); margin-bottom: 4px; }

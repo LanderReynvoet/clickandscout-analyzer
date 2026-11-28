@@ -4,6 +4,9 @@ import { allTeams, teamMatches, teamKpis, playerSeasons, arrowsOf, summarize, di
 import { seasonInsights } from '../lib/insights.ts';
 import { Insights, Tile } from '../components/ui.tsx';
 import { Directions } from '../components/Directions.tsx';
+import { ReceptionPanel, DistributionPanel } from '../components/Rotations.tsx';
+import { weakZones, setterTendencies } from '../lib/rotations.ts';
+import type { DistributionData, ReceptionData } from '../model/types.ts';
 
 function top<T>(xs: T[]): { v: T; n: number } | null {
   const m = new Map<T, number>(); for (const x of xs) m.set(x, (m.get(x) ?? 0) + 1);
@@ -23,6 +26,10 @@ export function ScoutingView({ ctx, teamId }: { ctx: AppCtx; teamId?: string }) 
   const sum = (f: (k: typeof ks[number]) => number) => ks.reduce((a, k) => a + f(k), 0);
   const totAtt = ps.reduce((a, p) => a + p.mr.attack.tot, 0);
   const byType = arrowsOf(tms, 'type'), serves = arrowsOf(tms, 'serve'), rot = arrowsOf(tms, 'rotation');
+  const recs = tms.map(t => t.rec).filter(Boolean) as ReceptionData[];
+  const dists = tms.map(t => t.dist).filter(Boolean) as DistributionData[];
+  const weak = weakZones(recs);
+  const tend = setterTendencies(dists).filter(t => t.tot >= 2);
   const ownReports = tms.reduce((a, t) => a + t.match.reports.filter(r => r.team && r.team === t.name).length, 0);
 
   const attackers = ps.filter(p => p.mr.attack.tot > 0).sort((a, b) => b.mr.attack.tot - a.mr.attack.tot);
@@ -105,6 +112,28 @@ export function ScoutingView({ ctx, teamId }: { ctx: AppCtx; teamId?: string }) 
             <tbody>{['S1', 'S2', 'S3', 'S4', 'S5', 'S6'].map(r => { const as = rot.filter(x => x.rotation === r), s = summarize(as); return s.n ? <tr key={r}><td className="l">{r}</td><td>{s.n}</td><td>{pctFmt(s.kill)}</td><td>{pctFmt(s.err)}</td><td>{as.filter(x => x.category === 'afterPosRec').length} / {as.filter(x => x.category === 'transNeg').length}</td></tr> : null; })}</tbody>
           </table></div>
           <p className="small muted">Rotatie volgens Click&amp;Scout (S1 = spelverdeler op positie 1).</p>
+        </section>
+      )}
+
+      {recs.length > 0 && (
+        <section className="card">
+          <h3>Receptie per zone — waar opslaan?</h3>
+          {weak.length > 0
+            ? <ul className="insights">{weak.slice(0, 4).map(z => (
+                <li key={z.zone}><span className="icon-warn">●</span><span className="topic">Zone {z.zone}</span><span>{z.posPct}% positief op {z.tot} recepties{z.err ? `, ${z.err} fout${z.err > 1 ? 'en' : ''}` : ''}</span></li>
+              ))}</ul>
+            : <p className="muted small">Geen duidelijk zwakke receptiezone (minstens 3 recepties en ≥10 procentpunt onder het gemiddelde).</p>}
+          <ReceptionPanel recs={recs} players={recs.length === 1} />
+        </section>
+      )}
+
+      {dists.length > 0 && (
+        <section className="card">
+          <h3>Spelverdeler — tendensen per rotatie</h3>
+          {tend.length > 0 && <ul className="insights">{tend.filter(t => t.zones[0].share >= 0.5).map(t => (
+            <li key={t.rotation}><span className="icon-info">◆</span><span className="topic">{t.rotation}</span><span>{Math.round(t.zones[0].share * 100)}% van de aanvallen na positieve receptie via zone {t.zones[0].zone} ({t.zones[0].tot}/{t.tot})</span></li>
+          ))}</ul>}
+          <DistributionPanel dists={dists} />
         </section>
       )}
 
