@@ -1,0 +1,141 @@
+// Datamodel voor Click&Scout-analyses.
+
+/** Evaluatiesymbolen (zie legende): = fout, / , -, !, +, # (best). */
+export const SYMBOLS = ['=', '/', '-', '!', '+', '#'] as const;
+export type Sym = typeof SYMBOLS[number];
+
+export interface SkillLine {
+  tot: number;
+  c: Record<Sym, number>;
+  /** #% zoals gerapporteerd (0-100) */
+  pct?: number | null;
+  /** efficiëntie *E% zoals gerapporteerd (kan negatief zijn) */
+  eff?: number | null;
+}
+
+export type Skill = 'serve' | 'reception' | 'attack' | 'block';
+export type AttackPhase = 'all' | 'afterRec' | 'afterPosRec' | 'transNeg' | 'transition';
+export const ATTACK_PHASES: AttackPhase[] = ['all', 'afterRec', 'afterPosRec', 'transNeg', 'transition'];
+
+/** Waarde per set (index 0 = set 1) + totaal. */
+export interface PerSet<T> { total: T; sets: (T | null)[] }
+
+export interface SetScore { home: number; away: number; duration?: string | null; partials?: string[] }
+
+export interface MatchHeader {
+  home: string;
+  away: string;
+  setsHome: number;
+  setsAway: number;
+  sets: SetScore[];
+  pointsHome: number;
+  pointsAway: number;
+  date: string; // YYYY-MM-DD
+  time: string; // HH:MM
+  label: string; // bv. Hoofdmatch / Reservenmatch
+  city: string;
+}
+
+/** start = startpositie (1-6) in die set; setter = startende spelverdeler; played = speelde in die set (start of wissel). */
+export interface LineupCell { start: number | null; setter: boolean; sub: boolean; played: boolean }
+
+/** Regel uit het Match Report (per speler of team). */
+export interface MRLine {
+  points: { tot: number; bp: number; wl: number };
+  serve: { tot: number; err: number; pts: number };
+  reception: { tot: number; err: number; pos: number | null; exc: number | null };
+  attack: { tot: number; err: number; blo: number; pts: number; pct: number | null };
+  block: { pts: number };
+}
+
+export interface MRPlayer extends MRLine {
+  number: number;
+  name: string;
+  role: 'L' | 'C' | null;
+  lineup: LineupCell[];
+}
+
+export interface MRSetRow extends Omit<MRLine, 'points'> {
+  pointsWon: { serve: number; attack: number; block: number; oppErr: number };
+}
+
+export interface MRTeam {
+  team: string;
+  players: MRPlayer[];
+  totals: MRLine;
+  sets: MRSetRow[];
+  coach?: string;
+  assistant?: string;
+}
+
+export interface PlayerSkills {
+  number: number | null; // null = team-regel
+  name: string;
+  serve?: PerSet<SkillLine>;
+  reception?: PerSet<SkillLine>;
+  attack?: PerSet<SkillLine>;
+  block?: PerSet<SkillLine>;
+}
+
+export interface PlayerAttackPhases {
+  number: number | null;
+  name: string;
+  phases: Partial<Record<AttackPhase, PerSet<SkillLine>>>;
+}
+
+/** Pijl uit een richtingenrapport (coördinaten genormaliseerd 0..1 binnen het veldbeeld). */
+export interface Arrow {
+  x1: number; y1: number; x2: number; y2: number;
+  outcome: 'point' | 'error' | 'continue';
+}
+
+export interface DirectionPanel {
+  player?: { number: number; name: string };
+  rotation?: string; // S1..S6
+  category: string; // bv. Quick / Jump-Float / afterPosRec / transNeg / all
+  arrows: Arrow[];
+}
+
+export type ReportType =
+  | 'matchReport' | 'generalStatistics' | 'attackStatistics' | 'teamReception' | 'teamDistribution'
+  | 'teamAttackDirections' | 'playerAttackDirections' | 'playerAttackDirectionsByType' | 'playerServeDirections';
+
+export interface Check { ok: boolean; msg: string }
+
+export interface ParsedReportBase {
+  type: ReportType;
+  header: MatchHeader;
+  /** Ploeg waarover het rapport gaat (null voor Match Report = beide). */
+  team: string | null;
+  checks: Check[];
+  fileName?: string;
+}
+
+export interface MatchReportData extends ParsedReportBase { type: 'matchReport'; teams: MRTeam[] }
+export interface GeneralStatsData extends ParsedReportBase { type: 'generalStatistics'; rows: PlayerSkills[] }
+export interface AttackStatsData extends ParsedReportBase { type: 'attackStatistics'; rows: PlayerAttackPhases[] }
+export interface DirectionsData extends ParsedReportBase {
+  type: 'teamAttackDirections' | 'playerAttackDirections' | 'playerAttackDirectionsByType' | 'playerServeDirections';
+  panels: DirectionPanel[];
+}
+export interface ReceptionZone { zone: string; pos: number | null; err: number | null; tot: number | null }
+export interface ReceptionData extends ParsedReportBase {
+  type: 'teamReception';
+  rotations: { rotation: string; zones: ReceptionZone[] }[];
+  players: { name: string; number: number | null; dots: { x: number; y: number; sym: string }[] }[];
+}
+export interface DistributionData extends ParsedReportBase {
+  type: 'teamDistribution';
+  // zone-statistieken per scope (Match/Set n) en rotatie — enkel wat herkend kon worden
+  panels: { scope: string; rotation: string; zones: { zone: string; tot: number | null; eff: number | null; pts: number | null }[] }[];
+}
+
+export type ParsedReport = MatchReportData | GeneralStatsData | AttackStatsData | DirectionsData | ReceptionData | DistributionData;
+
+/** Samengevoegde match (alle rapporten van één match). */
+export interface Match {
+  id: string;
+  header: MatchHeader;
+  reports: ParsedReport[];
+  importedAt: string;
+}
