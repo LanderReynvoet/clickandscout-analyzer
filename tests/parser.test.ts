@@ -6,7 +6,7 @@ import path from 'node:path';
 import * as pdfjs from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { readPdf } from '../src/parser/pdf.ts';
 import { parseReport } from '../src/parser/reports.ts';
-import type { MatchReportData, GeneralStatsData, AttackStatsData, ParsedReport } from '../src/model/types.ts';
+import type { MatchReportData, GeneralStatsData, AttackStatsData, DirectionsData, ParsedReport } from '../src/model/types.ts';
 
 const ROOT = path.resolve(__dirname, '../samples');
 const files: string[] = [];
@@ -61,5 +61,18 @@ describe.skipIf(!has)('Click&Scout parser (lokale samples)', () => {
     expect(team.phases.all!.total.tot).toBe(125);
     expect(team.phases.afterPosRec!.total).toMatchObject({ tot: 33, pct: 52, eff: 42 });
     expect(team.phases.transition!.sets.map(s => s?.tot)).toEqual([40, 18, 20]);
+  });
+
+  it('pijlen: aantallen en kleurbetekenis kloppen met Attack Statistics', async () => {
+    const d = await load(/Hoofdmatch\/Click&Scout - Player Attack Directions VCK/) as DirectionsData;
+    const as = await load(/Hoofdmatch\/Click&Scout - Attack Statistics VCK/) as AttackStatsData;
+    let arrows = 0, points = 0, expTot = 0, expPts = 0;
+    for (const p of d.panels) {
+      const l = as.rows.find(r => r.number === p.player?.number)?.phases[p.category as 'afterPosRec']?.total;
+      arrows += p.arrows.length; points += p.arrows.filter(a => a.outcome === 'point').length;
+      expTot += l?.tot ?? 0; expPts += l?.c['#'] ?? 0;
+    }
+    expect(Math.abs(arrows - expTot) / expTot).toBeLessThan(0.08);
+    expect(Math.abs(points - expPts) / expPts).toBeLessThan(0.15);
   });
 });

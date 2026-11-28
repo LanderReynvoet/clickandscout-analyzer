@@ -27,3 +27,4 @@ dist-ssr
 samples/
 *.pdf
 *.zip
+public/_local/

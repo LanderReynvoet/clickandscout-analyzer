@@ -2,10 +2,12 @@
 import type { PageContent, PdfContent, TextItem } from './pdf.ts';
 import {
   SYMBOLS, type AttackPhase, type AttackStatsData, type Check, type GeneralStatsData, type MatchHeader,
-  type MatchReportData, type MRLine, type MRPlayer, type MRSetRow, type MRTeam, type ParsedReport,
+  type MatchReportData, type MRLine, type MRSetRow, type MRTeam, type ParsedReport,
   type PerSet, type PlayerAttackPhases, type PlayerSkills, type ReportType, type SkillLine, type Sym,
 } from '../model/types.ts';
 import { parseDirections, parseReception, parseDistribution } from './graphics.ts';
+import { cleanTeam, teamKey } from '../model/teams.ts';
+export { cleanTeam, teamKey };
 
 // ---------- helpers ----------
 export type Line = TextItem[];
@@ -44,13 +46,6 @@ function byColumns(items: TextItem[], cols: number[], tol = 6): (string | undefi
     if (best >= 0) out[best] = it.text;
   }
   return out;
-}
-
-export function cleanTeam(name: string): string {
-  return name.replace(/^\d+\s*/, '').replace(/\s+/g, ' ').trim();
-}
-export function teamKey(name: string): string {
-  return cleanTeam(name).replace(/\s+/g, '').toLowerCase();
 }
 
 function toIsoDate(d: string): string {

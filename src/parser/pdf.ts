@@ -21,7 +21,7 @@ export interface PdfContent { pages: PageContent[] }
 // Minimale types van pdf.js die we gebruiken (zodat zowel browser- als node-build werkt).
 interface PdfJsLike {
   OPS: Record<string, number>;
-  getDocument(src: { data: Uint8Array; isEvalSupported?: boolean; verbosity?: number }): { promise: Promise<PdfDocLike> };
+  getDocument(src: { data: Uint8Array; isEvalSupported?: boolean; verbosity?: number; isOffscreenCanvasSupported?: boolean; isImageDecoderSupported?: boolean }): { promise: Promise<PdfDocLike> };
 }
 interface PdfDocLike { numPages: number; getPage(n: number): Promise<PdfPageLike> }
 interface PdfPageLike {
@@ -74,7 +74,7 @@ function getObj(page: PdfPageLike, id: string): Promise<ImgObj> {
 }
 
 export async function readPdf(pdfjs: PdfJsLike, data: Uint8Array): Promise<PdfContent> {
-  const doc = await pdfjs.getDocument({ data, isEvalSupported: false, verbosity: 0 }).promise;
+  const doc = await pdfjs.getDocument({ data, isEvalSupported: false, verbosity: 0, isOffscreenCanvasSupported: false, isImageDecoderSupported: false }).promise;
   const pages: PageContent[] = [];
   const O = pdfjs.OPS;
   for (let p = 1; p <= doc.numPages; p++) {

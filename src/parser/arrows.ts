@@ -187,7 +187,8 @@ export function normalize(a: RawArrow, c: Court): Arrow {
   const landscape = c.netX !== null;
   const nx = (x: number, y: number) => landscape ? (x - c.x0) / (c.x1 - c.x0) : (y - c.y0) / (c.y1 - c.y0);
   const ny = (x: number, y: number) => landscape ? (y - c.y0) / (c.y1 - c.y0) : 1 - (x - c.x0) / (c.x1 - c.x0);
-  const outcome = a.color === Col.Green ? 'point' : a.color === Col.Red ? 'error' : 'continue';
+  // Click&Scout-kleuren (geverifieerd tegen Attack Statistics): zwart = punt (#), rood = fout (= of /), groen = bal in spel
+  const outcome = a.color === Col.Black ? 'point' : a.color === Col.Red ? 'error' : 'continue';
   const r = (v: number) => Math.round(v * 1000) / 1000;
   return { x1: r(nx(a.x1, a.y1)), y1: r(ny(a.x1, a.y1)), x2: r(nx(a.x2, a.y2)), y2: r(ny(a.x2, a.y2)), outcome };
 }

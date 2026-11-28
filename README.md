@@ -1,32 +1,89 @@
-# React + TypeScript + Vite
+# ClickAndScout Analyzer
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+Webapp die **Click&Scout**-rapporten (PDF's van de volleybal-scoutingapp) van meerdere matchen inleest,
+er gestructureerde data van maakt en die analyseert en visualiseert: seizoenstrends, spelersprofielen,
+gedetailleerde matchanalyse en scoutingrapporten van tegenstanders.
 
-Currently, two official plugins are available:
+**Live:** https://landerreynvoet.github.io/clickandscout-analyzer/
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+## Privacy
 
-## React Compiler
+Alles gebeurt **in je browser**. PDF's worden niet geüpload: de app leest ze lokaal in, en de resultaten
+blijven bewaard in de opslag van je browser (IndexedDB). Om data te delen met trainers of ploeggenoten
+exporteer je ze in het tabblad **Data** naar één JSON-bestand; de ander laadt dat bestand in zijn eigen browser in.
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+Deze repository bevat geen matchdata.
 
-## Expanding the Oxlint configuration
+## Gebruik
 
-If you are developing a production application, we recommend enabling type-aware lint rules by installing `tsrs` and editing `.oxlintrc.json`:
+1. Open de app en ga naar **Importeren**.
+2. Sleep er Click&Scout-PDF's, een volledige matchmap (met submappen voor de tegenstander) of een zip in.
+   Rapporten van dezelfde match worden automatisch samengevoegd. De legende-PDF wordt overgeslagen.
+3. Kies bovenaan je **eigen ploeg** (wordt automatisch geraden) en eventueel een type match
+   (bv. hoofdmatch/reserven).
+4. De tabbladen:
+   - **Seizoen**: kerncijfers, trends per match, herkomst van de punten en automatische inzichten.
+   - **Match**: beide ploegen vergeleken, cijfers per set, spelers met opstelling per set, evaluaties per
+     vaardigheid (`= / - ! + #`), aanval per fase, en aanvals-/opslagrichtingen per speler, type en rotatie.
+   - **Spelers**: profiel per speler over alle matchen, met evolutie, fases, aanvalstypes en richtingen.
+   - **Tegenstander**: scoutingrapport met aanvallers, zwakke ontvangers, serveerders, aanval per rotatie
+     en richtingen. Afdrukbaar als PDF.
+   - **Data**: overzicht van welke rapporten per match zijn ingeladen, resultaten van de controles,
+     export/import als JSON.
 
-```json
-{
-  "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["react", "typescript", "oxc"],
-  "options": {
-    "typeAware": true
-  },
-  "rules": {
-    "react/rules-of-hooks": "error",
-    "react/only-export-components": ["warn", { "allowConstantExport": true }]
-  }
-}
+## Ondersteunde rapporten
+
+| Rapport | Wat wordt uitgelezen |
+|---|---|
+| Match Report | volledig: score, sets, tussenstanden, setduur, spelers, opstelling per set (startpositie, spelverdeler, wissels), punten, opslag, receptie, aanval, blok, punten per set |
+| General Statistics | volledig: opslag/receptie/aanval/blok per speler en per set met alle symbolen |
+| Attack Statistics | volledig: aanval per fase (na receptie, na positieve receptie, transitie) per speler en per set |
+| Player Attack Directions (+ by type) | aanvalspijlen per speler, per fase en per type (High/Quick/Tense/Super) |
+| Team Attack Directions | aanvalspijlen per rotatie (S1–S6) |
+| Player Serve Directions | opslagpijlen per speler en type (Jump/Jump-Float/Float) |
+| Team Reception / Team Distribution | herkend, maar de cijfers in de veldafbeeldingen worden nog niet uitgelezen |
+
+### Hoe dat werkt
+
+Click&Scout-PDF's bevatten **geen tekstlaag**: elke tabelcel is een klein plaatje en elk veld met pijlen is een
+rasterafbeelding.
+
+- **Tekst**: de positie van elk plaatje ligt vast in de PDF. Elk plaatje wordt opgesplitst in tekens, die
+  vergeleken worden met een bibliotheek van gelabelde voorbeeldtekens (`src/parser/glyphs.json`, template
+  matching). Zo kan het tabelrooster exact gereconstrueerd worden.
+- **Controles**: dezelfde getallen staan vaak in meerdere rapporten en tabellen moeten optellen (spelers →
+  team, sets → totaal, symbolen → totaal, setpunten → setscore). Bij het importeren worden die controles
+  uitgevoerd en getoond.
+- **Pijlen**: pixels worden per kleur geclassificeerd. Pijlpunten worden gezocht als brede driehoekige
+  vlekken, waarna de lijn terug gevolgd wordt tot het startpunt. Kleurbetekenis in Click&Scout (geverifieerd
+  tegen de statistieken): **zwart = punt (#)**, **rood = fout (= of /)**, **groen = bal blijft in spel**.
+  Ongeveer 97% van de pijlen wordt herkend; samenvallende pijlpunten kunnen soms gemist worden.
+
+## Ontwikkeling
+
+```bash
+npm install
+npm run dev      # lokale ontwikkelserver
+npm test         # tests (de echte PDF-tests draaien enkel als er PDF's in ./samples staan)
+npm run build    # productie-build in dist/
 ```
 
-See the [Oxlint rules documentation](https://oxc.rs/docs/guide/usage/linter/rules) for the full list of rules and categories.
+Handige scripts (Node ≥ 22 met TypeScript type-stripping):
+
+- `node scripts/parse.ts <map>`: alle PDF's in een map parsen en de resultaten van de controles tonen.
+- `node scripts/dump.ts <pdf>`: herkende tekst per regel met x-posities.
+- `node scripts/arrowcheck.ts`: herkende pijlen vergelijken met de aantallen in de statistieken (map `samples`).
+- `scripts/glyph-tools/`: de tekenbibliotheek uitbreiden als er onbekende tekens opduiken.
+
+Bij elke push naar `main` bouwt de GitHub Action in `.github/workflows/deploy.yml` de app en publiceert ze op
+GitHub Pages.
+
+### Structuur
+
+```
+src/parser/   PDF → tekst-items en rasters (pdf.ts), tekenherkenning (ocr.ts), tabellen (reports.ts),
+              pijlen (arrows.ts, graphics.ts)
+src/model/    datatypes
+src/lib/      import, opslag, analyse en inzichten
+src/views/    schermen;  src/components/  grafieken, veld, UI
+```

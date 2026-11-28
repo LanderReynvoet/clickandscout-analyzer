@@ -30,7 +30,7 @@ function courtRasters(c: PdfContent): Placed[] {
 
 interface PlayerLabel { number: number; name: string; page: number; x: number; y: number }
 
-/** Spelerlabels: ofwel "11 ACKE" in één item, ofwel nummer en naam onder elkaar. */
+/** Spelerlabels: ofwel "11 NAAM" in één item, ofwel nummer en naam onder elkaar. */
 function playerLabels(c: PdfContent, xMax: number, yMin = 135): PlayerLabel[] {
   const out: PlayerLabel[] = [];
   c.pages.forEach((p, pi) => {
