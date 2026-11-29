@@ -37,6 +37,10 @@ Deze repository bevat geen matchdata.
 
 ## Ondersteunde rapporten
 
+Zowel Engelstalige als Nederlandstalige exports worden herkend (bv. *Match Report* of *Wedstrijd Rapport*,
+*General Statistics* of *Algemene Statistieken*). Tabellen die over meerdere pagina's lopen worden volledig ingelezen, en
+afgekorte ploegnamen in de kop ("Promo Mo...") worden aan de volledige naam gekoppeld.
+
 | Rapport | Wat wordt uitgelezen |
 |---|---|
 | Match Report | volledig: score, sets, tussenstanden, setduur, spelers, opstelling per set (startpositie, spelverdeler, wissels), punten, opslag, receptie, aanval, blok, punten per set |
@@ -45,7 +49,7 @@ Deze repository bevat geen matchdata.
 | Player Attack Directions (+ by type) | aanvalspijlen per speler, per fase en per type (High/Quick/Tense/Super) |
 | Team Attack Directions | aanvalspijlen per rotatie (S1–S6) |
 | Player Serve Directions | opslagpijlen per speler en type (Jump/Jump-Float/Float) |
-| Team Reception / Team Distribution | herkend, maar de cijfers in de veldafbeeldingen worden nog niet uitgelezen |
+| Team Reception / Team Distribution | receptie per zone en rotatie, distributie per zone (cijfers uit de veldkaarten) |
 
 ### Hoe dat werkt
 

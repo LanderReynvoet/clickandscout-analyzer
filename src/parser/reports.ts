@@ -64,6 +64,16 @@ const TITLES: [RegExp, ReportType][] = [
   [/^Attack Statistics$/i, 'attackStatistics'],
   [/^General Statistics$/i, 'generalStatistics'],
   [/^Match Report$/i, 'matchReport'],
+  // Nederlandstalige export
+  [/^Aanvalsrichtingen speler per type$/i, 'playerAttackDirectionsByType'],
+  [/^Aanvalsrichtingen speler$/i, 'playerAttackDirections'],
+  [/^Speler opslag ?richting(en)?$/i, 'playerServeDirections'],
+  [/^Aanvalsrichtingen Team$/i, 'teamAttackDirections'],
+  [/^Team ?(Distributie|Verdeling)$/i, 'teamDistribution'],
+  [/^Team ?Receptie$/i, 'teamReception'],
+  [/^Aanvalsstatistieken$/i, 'attackStatistics'],
+  [/^Algemene Statistieken$/i, 'generalStatistics'],
+  [/^Wedstrijd ?Rapport$/i, 'matchReport'],
 ];
 
 export function detectType(page: PageContent): ReportType | null {
@@ -133,7 +143,7 @@ function parseMatchReport(page: PageContent): Omit<MatchReportData, 'checks'> & 
   const lines = groupLines(texts.filter(t => !(t.x > 138 && t.x < 205 && (t.ih === 32 || t.ih === 12))), 3);
   // kop
   const hdr = lines.filter(l => l[0].x > 370 && l[0].x < 390 && l.some(i => i.x > 560) && l[0].y < 140);
-  const kv = (k: string) => lines.find(l => l[0].text === k && l[0].x < 30 && l[0].y < 200)?.find(i => i.x > 50)?.text ?? '';
+  const kv = (...ks: string[]) => lines.find(l => ks.includes(l[0].text) && l[0].x < 30 && l[0].y < 200)?.find(i => i.x > 50)?.text ?? '';
   const setRows = lines
     .filter(l => l[0].y < 200 && l.some(i => i.x > 372 && i.x < 385 && /^\d$/.test(i.text)))
     .map(l => l.filter(i => i.x > 370));
@@ -150,7 +160,7 @@ function parseMatchReport(page: PageContent): Omit<MatchReportData, 'checks'> & 
     home: cleanTeam(hdr[0]?.[0]?.text ?? ''), away: cleanTeam(hdr[1]?.[0]?.text ?? ''),
     setsHome: num(hdr[0]?.find(i => i.x > 560)?.text), setsAway: num(hdr[1]?.find(i => i.x > 560)?.text),
     sets, pointsHome: ph || 0, pointsAway: pa || 0,
-    date: toIsoDate(kv('Date')), time: kv('Time'), label, city: kv('City'),
+    date: toIsoDate(kv('Date', 'Datum')), time: kv('Time', 'Tijd'), label, city: kv('City', 'Plaats'),
   };
 
   // ploegtabellen: regel met teamnaam op x≈27 net boven een 'Tot'-kopregel
@@ -168,7 +178,7 @@ function parseMatchReport(page: PageContent): Omit<MatchReportData, 'checks'> & 
         const roleItem = row.find(i => i.x > 28 && i.x < 40 && /^[LC]$/.test(i.text));
         const nameItem = row.find(i => i.x > 40 && i.x < 60);
         team.players.push({ number: Number(first.text), name: nameItem?.text ?? '', role: (roleItem?.text as 'L' | 'C') ?? null, lineup: [], ...mrLine(row) });
-      } else if (/^Team\s*Totals$/i.test(first.text)) {
+      } else if (/^Team\s*(Totals|totaal)$/i.test(first.text)) {
         team.totals = mrLine(row);
       } else {
         const setItem = row.find(i => i.x > 165 && i.x < 185 && /^Set\s*\d$/i.test(i.text));
@@ -177,8 +187,8 @@ function parseMatchReport(page: PageContent): Omit<MatchReportData, 'checks'> & 
           const base = mrLine(row.filter(i => i.x > 275));
           team.sets.push({ pointsWon: { serve: num(v[0]), attack: num(v[1]), block: num(v[2]), oppErr: num(v[3]) }, serve: base.serve, reception: base.reception, attack: base.attack, block: base.block } as MRSetRow);
         }
-        if (/^head\s*coach$/i.test(first.text)) team.coach = row.find(i => i.x > 50 && i.x < 160)?.text;
-        if (/^assistant$/i.test(first.text)) team.assistant = row.find(i => i.x > 50 && i.x < 160)?.text;
+        if (/^(head|hoofd)\s*coach$/i.test(first.text)) team.coach = row.find(i => i.x > 50 && i.x < 160)?.text;
+        if (/^assist[ae]nt$/i.test(first.text)) team.assistant = row.find(i => i.x > 50 && i.x < 160)?.text;
       }
     }
     // opstelling per set: grijze/witte vierkantjes = startpositie (wit = startende spelverdeler),
@@ -267,8 +277,9 @@ function skillLine(items: TextItem[], cols: number[]): SkillLine | null {
 
 interface RowGroup { number: number | null; name: string; total: Line; sets: (Line | null)[] }
 
-function statRowGroups(page: PageContent): RowGroup[] {
-  const lines = groupLines(page.texts.filter(t => t.y > 150 && t.y < page.height - 30), 3);
+// Tabellen kunnen over meerdere pagina's lopen: elke pagina herhaalt de kop, de rijen lopen door.
+function statRowGroups(pages: PageContent[]): RowGroup[] {
+  const lines = pages.flatMap(page => groupLines(page.texts.filter(t => t.y > 150 && t.y < page.height - 30), 3));
   const groups: RowGroup[] = [];
   let cur: RowGroup | null = null;
   for (const l of lines) {
@@ -307,9 +318,9 @@ function lineChecks(label: string, l: SkillLine | null | undefined, checks: Chec
   }
 }
 
-function parseGeneral(page: PageContent): Pick<GeneralStatsData, 'rows' | 'checks'> {
+function parseGeneral(pages: PageContent[]): Pick<GeneralStatsData, 'rows' | 'checks'> {
   const checks: Check[] = [];
-  const rows: PlayerSkills[] = statRowGroups(page).map(g => {
+  const rows: PlayerSkills[] = statRowGroups(pages).map(g => {
     const r: PlayerSkills = { number: g.number, name: g.name };
     for (const sk of ['serve', 'reception', 'attack', 'block'] as const) {
       const ps = perSet(g, GS_BLOCKS[sk]);
@@ -336,9 +347,9 @@ function parseGeneral(page: PageContent): Pick<GeneralStatsData, 'rows' | 'check
   return { rows, checks };
 }
 
-function parseAttack(page: PageContent): Pick<AttackStatsData, 'rows' | 'checks'> {
+function parseAttack(pages: PageContent[]): Pick<AttackStatsData, 'rows' | 'checks'> {
   const checks: Check[] = [];
-  const rows: PlayerAttackPhases[] = statRowGroups(page).map(g => {
+  const rows: PlayerAttackPhases[] = statRowGroups(pages).map(g => {
     const r: PlayerAttackPhases = { number: g.number, name: g.name, phases: {} };
     for (const ph of Object.keys(AS_BLOCKS) as AttackPhase[]) {
       const ps = perSet(g, AS_BLOCKS[ph]);
@@ -364,8 +375,8 @@ export function parseReport(content: PdfContent, fileName?: string): ParsedRepor
   const team = subjectTeam(page);
   const base = { header, team, fileName };
   switch (type) {
-    case 'generalStatistics': return { type, ...base, ...parseGeneral(page) };
-    case 'attackStatistics': return { type, ...base, ...parseAttack(page) };
+    case 'generalStatistics': return { type, ...base, ...parseGeneral(content.pages) };
+    case 'attackStatistics': return { type, ...base, ...parseAttack(content.pages) };
     case 'teamReception': return { type, ...base, ...parseReception(content) };
     case 'teamDistribution': return { type, ...base, ...parseDistribution(content) };
     default: return { type, ...base, ...parseDirections(content, type) };
