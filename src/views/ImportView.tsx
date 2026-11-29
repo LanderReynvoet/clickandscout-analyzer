@@ -8,6 +8,7 @@ const TYPE_LABEL: Record<string, string> = {
   matchReport: 'Match Report', generalStatistics: 'General Statistics', attackStatistics: 'Attack Statistics', teamReception: 'Team Reception',
   teamDistribution: 'Team Distribution', teamAttackDirections: 'Team Attack Directions', playerAttackDirections: 'Player Attack Directions',
   playerAttackDirectionsByType: 'Player Attack Directions by type', playerServeDirections: 'Player Serve Directions',
+  rallies: 'Puntverloop (rally per rally)',
 };
 export { TYPE_LABEL };
 
@@ -23,12 +24,12 @@ export function ImportView({ existing, onImported, go }: { existing: Match[]; on
     setBusy({ done: 0, total: 0, name: 'PDF-lezer laden…' });
     const { expandFiles, parseItems } = await import('../lib/importer.ts'); // pdf.js pas laden wanneer nodig
     const items = await expandFiles(files);
-    if (!items.length) { setBusy(null); setResults([{ name: '—', error: 'Geen PDF-bestanden gevonden (verwacht: Click&Scout-PDF\'s, een map of een zip).' }]); return; }
+    if (!items.length) { setBusy(null); setResults([{ name: '—', error: 'Geen PDF- of .dvw-bestanden gevonden (verwacht: Click&Scout-PDF\'s, DataVolley-bestanden, een map of een zip).' }]); return; }
     setBusy({ done: 0, total: items.length, name: '' });
     const res = await parseItems(items, (done, total, name) => setBusy({ done, total, name }));
     setBusy(null);
     setResults(res);
-    const reports = res.map(r => r.report).filter(Boolean) as NonNullable<ImportResult['report']>[];
+    const reports = res.flatMap(r => r.reports ?? []);
     if (reports.length) {
       const merged = mergeIntoMatches(existing, reports);
       const ids = new Set(reports.map(r => merged.find(m => m.reports.includes(r))?.id));
@@ -54,21 +55,21 @@ export function ImportView({ existing, onImported, go }: { existing: Match[]; on
     return out;
   }
 
-  const okCount = results.filter(r => r.report).length;
+  const okCount = results.filter(r => r.reports).length;
   return (
     <>
       <section className="card">
-        <h2>Click&amp;Scout-rapporten importeren</h2>
-        <p className="ink2">Sleep PDF's, een volledige matchmap (met submappen) of een zip-bestand hierheen. Alles wordt <strong>lokaal in je browser</strong> verwerkt — er wordt niets geüpload. Rapporten van dezelfde match worden automatisch samengevoegd.</p>
+        <h2>Matchen importeren</h2>
+        <p className="ink2">Sleep Click&amp;Scout-PDF's, DataVolley-bestanden (<code>.dvw</code>), een volledige matchmap (met submappen) of een zip-bestand hierheen. Alles wordt <strong>lokaal in je browser</strong> verwerkt — er wordt niets geüpload. Rapporten van dezelfde match worden automatisch samengevoegd.</p>
         <div className={`dropzone${over ? ' over' : ''}`}
           onDragOver={e => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)}
           onDrop={async e => { e.preventDefault(); setOver(false); handle(await entriesToFiles(e.dataTransfer)); }}>
           <p><strong>Sleep bestanden of mappen hierheen</strong></p>
           <div className="row" style={{ justifyContent: 'center' }}>
-            <button className="primary" onClick={() => fileRef.current?.click()} disabled={!!busy}>PDF's of zip kiezen</button>
+            <button className="primary" onClick={() => fileRef.current?.click()} disabled={!!busy}>Bestanden of zip kiezen</button>
             <button onClick={() => dirRef.current?.click()} disabled={!!busy}>Map kiezen</button>
           </div>
-          <input ref={fileRef} type="file" multiple accept=".pdf,.zip" hidden onChange={e => e.target.files && handle([...e.target.files])} />
+          <input ref={fileRef} type="file" multiple accept=".pdf,.zip,.dvw" hidden onChange={e => e.target.files && handle([...e.target.files])} />
           <input ref={dirRef} type="file" multiple hidden {...{ webkitdirectory: '' }} onChange={e => e.target.files && handle([...e.target.files])} />
         </div>
         {busy && (
@@ -79,7 +80,8 @@ export function ImportView({ existing, onImported, go }: { existing: Match[]; on
         )}
         <details style={{ marginTop: 12 }} className="small ink2">
           <summary>Welke rapporten worden ondersteund?</summary>
-          <p>Match Report, General Statistics en Attack Statistics worden volledig uitgelezen (met controles op de sommen). Aanvals- en opslagrichtingen (pijlen) worden via beeldanalyse herkend; ~97% van de pijlen wordt gevonden. Team Reception en Team Distribution worden herkend maar hun cijfers (in de veldafbeeldingen) worden nog niet uitgelezen.</p>
+          <p><strong>DataVolley (.dvw)</strong>, ook geëxporteerd uit Click&amp;Scout: de meest complete bron. Elke balcontact zit erin, dus alle statistieken, richtingen, receptie en distributie worden exact berekend, plus het puntverloop rally per rally (stand, serveerder, rotatie, tijdstip). Heb je voor een match zowel PDF's als een .dvw, dan krijgt de .dvw voorrang.</p>
+          <p><strong>PDF's</strong> (Engels of Nederlands): Match Report, General Statistics en Attack Statistics worden volledig uitgelezen (met controles op de sommen). Aanvals- en opslagrichtingen (pijlen) worden via beeldanalyse herkend (~95–97%). Team Reception en Team Distribution worden uit de veldkaarten gelezen.</p>
         </details>
       </section>
 
@@ -93,14 +95,17 @@ export function ImportView({ existing, onImported, go }: { existing: Match[]; on
               <thead><tr><th>Bestand</th><th className="l">Rapport</th><th className="l">Ploeg</th><th className="l">Match</th><th>Controles</th></tr></thead>
               <tbody>
                 {results.map((r, i) => {
-                  const bad = r.report?.checks.filter(c => !c.ok) ?? [];
+                  const rep = r.reports?.[0];
+                  const checks = r.reports?.flatMap(x => x.checks) ?? [];
+                  const bad = checks.filter(c => !c.ok);
+                  const dvw = rep?.source === 'dvw';
                   return (
                     <tr key={i}>
                       <td className="l">{r.name.split('/').slice(-2).join('/')}</td>
-                      <td className="l">{r.report ? TYPE_LABEL[r.report.type] : <span className="icon-warn">{r.error}</span>}</td>
-                      <td className="l">{r.report?.team ?? (r.report ? 'beide' : '')}</td>
-                      <td className="l">{r.report && `${r.report.header.home} – ${r.report.header.away}, ${r.report.header.date} ${r.report.header.time}`}</td>
-                      <td title={bad.map(b => b.msg).join('\n')}>{r.report && (bad.length ? <span className="icon-warn">{bad.length} ⚠</span> : <span className="icon-good">✓ {r.report.checks.length}</span>)}</td>
+                      <td className="l">{rep ? (dvw ? `DataVolley → ${r.reports!.length} rapporten` : TYPE_LABEL[rep.type]) : <span className="icon-warn">{r.error}</span>}</td>
+                      <td className="l">{rep && (dvw ? 'beide' : rep.team ?? 'beide')}</td>
+                      <td className="l">{rep && `${rep.header.home} – ${rep.header.away}, ${rep.header.date} ${rep.header.time}`}</td>
+                      <td title={bad.map(b => b.msg).join('\n')}>{rep && (bad.length ? <span className="icon-warn">{bad.length} ⚠</span> : <span className="icon-good">✓ {checks.length}</span>)}</td>
                     </tr>
                   );
                 })}

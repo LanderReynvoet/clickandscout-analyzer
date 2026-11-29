@@ -10,13 +10,14 @@ import { phaseGaps, rallyStats, segmentTotals } from '../lib/focus.ts';
 import { Directions } from '../components/Directions.tsx';
 import { ReceptionPanel, DistributionPanel } from '../components/Rotations.tsx';
 import { crossChecks } from '../lib/rotations.ts';
+import { PointFlow } from '../components/PointFlow.tsx';
 
 const dur = (d?: string | null) => { const m = d?.match(/^(\d+)\.(\d{2})$/); return m ? `${Number(m[1]) * 60 + Number(m[2])} min` : d ?? ''; };
 
 const P = (v: number) => pctFmt(v);
 function compareRows(a: Kpis, b: Kpis, ra: ReturnType<typeof rallyStats>, rb: ReturnType<typeof rallyStats>): ButterflyRow[] {
   return [
-    { label: 'Side-out % (≈)', a: ra?.soPct ?? null, b: rb?.soPct ?? null, fmt: P },
+    { label: ra?.exact ? 'Side-out %' : 'Side-out % (≈)', a: ra?.soPct ?? null, b: rb?.soPct ?? null, fmt: P },
     { label: 'Break % (BP/opslag)', a: a.bpPct, b: b.bpPct, fmt: P },
     { label: 'Aanvalsefficiëntie', a: a.attEff, b: b.attEff, fmt: P },
     { label: 'Kill %', a: a.kill, b: b.kill, fmt: P },
@@ -91,7 +92,7 @@ export function MatchView({ ctx, matchId }: { ctx: AppCtx; matchId?: string }) {
         <section className="card">
           <h2>Ploegen vergeleken</h2>
           <Butterfly left={h.home} right={h.away} rows={compareRows(kH, kA, rallyStats(tmHome), rallyStats(tmAway))} />
-          <p className="small muted" style={{ marginTop: 8 }}>Vet = beste waarde. Aanvalsefficiëntie = (punten − fouten − geblokt) / aanvallen. Side-out ≈ gewonnen punten − break points, gedeeld door de opslagen van de tegenstander.</p>
+          <p className="small muted" style={{ marginTop: 8 }}>Vet = beste waarde. Aanvalsefficiëntie = (punten − fouten − geblokt) / aanvallen. {rallyStats(tmHome)?.exact ? 'Side-out en break zijn exact geteld uit het puntverloop (.dvw).' : 'Side-out ≈ gewonnen punten − break points, gedeeld door de opslagen van de tegenstander.'}</p>
         </section>
       )}
 
@@ -99,6 +100,8 @@ export function MatchView({ ctx, matchId }: { ctx: AppCtx; matchId?: string }) {
         <Seg value={side} options={[{ v: 'home', l: h.home }, { v: 'away', l: h.away }]} onChange={setSide} />
         <span className="muted small">Details hieronder voor {tm.name}</span>
       </section>
+
+      <PointFlow key={tm.key + m.id} tm={tm} />
 
       <section className="grid grid-2">
         <div className="card"><h3>Inzichten · {tm.name}</h3><Insights items={insights} /></div>

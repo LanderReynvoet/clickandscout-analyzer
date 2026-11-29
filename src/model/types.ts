@@ -98,7 +98,8 @@ export interface DirectionPanel {
 
 export type ReportType =
   | 'matchReport' | 'generalStatistics' | 'attackStatistics' | 'teamReception' | 'teamDistribution'
-  | 'teamAttackDirections' | 'playerAttackDirections' | 'playerAttackDirectionsByType' | 'playerServeDirections';
+  | 'teamAttackDirections' | 'playerAttackDirections' | 'playerAttackDirectionsByType' | 'playerServeDirections'
+  | 'rallies';
 
 export interface Check { ok: boolean; msg: string }
 
@@ -109,6 +110,8 @@ export interface ParsedReportBase {
   team: string | null;
   checks: Check[];
   fileName?: string;
+  /** herkomst: PDF-rapport of afgeleid uit een DataVolley-bestand (.dvw) */
+  source?: 'pdf' | 'dvw';
 }
 
 export interface MatchReportData extends ParsedReportBase { type: 'matchReport'; teams: MRTeam[] }
@@ -141,7 +144,28 @@ export interface DistributionData extends ParsedReportBase {
   panels: { scope: string; rotation: string; zones: DistributionZone[] }[];
 }
 
-export type ParsedReport = MatchReportData | GeneralStatsData | AttackStatsData | DirectionsData | ReceptionData | DistributionData;
+/** Eén rally uit een .dvw-bestand (punt-voor-punt). Scores zijn de stand ná de rally. */
+export interface Rally {
+  set: number;
+  home: number; away: number;
+  winner: 'home' | 'away';
+  server: 'home' | 'away' | null;
+  /** positie van de spelverdeler (= rotatie S1..S6) bij de start van de rally */
+  homeRot: number | null; awayRot: number | null;
+  /** tijdstip eerste actie en punt (uu:mm:ss), video in seconden */
+  start: string | null; end: string | null; video: number | null;
+  /** hoe het punt viel, vanuit de winnaar: eigen ace/aanval/blok of fout van de tegenstander */
+  how: 'serve' | 'attack' | 'block' | 'oppErr';
+  /** speler die het punt maakte (of de fout beging bij oppErr) en zijn ploeg */
+  player: number | null; playerTeam: 'home' | 'away' | null;
+  skill: string | null;
+  /** aantal balcontacten in de rally */
+  contacts: number;
+}
+export interface Timeout { set: number; team: 'home' | 'away'; home: number; away: number }
+export interface RalliesData extends ParsedReportBase { type: 'rallies'; rallies: Rally[]; timeouts: Timeout[] }
+
+export type ParsedReport = MatchReportData | GeneralStatsData | AttackStatsData | DirectionsData | ReceptionData | DistributionData | RalliesData;
 
 /** Samengevoegde match (alle rapporten van één match). */
 export interface Match {

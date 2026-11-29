@@ -1,6 +1,6 @@
-# ClickAndScout Analyzer
+# VC Kalken Scouting
 
-Webapp die **Click&Scout**-rapporten (PDF's van de volleybal-scoutingapp) van meerdere matchen inleest,
+Webapp van **VC Kalken** die **Click&Scout**-rapporten (PDF's) en **DataVolley-bestanden** (`.dvw`) van meerdere matchen inleest,
 er gestructureerde data van maakt en die analyseert en visualiseert: seizoenstrends, spelersprofielen,
 gedetailleerde matchanalyse en scoutingrapporten van tegenstanders.
 
@@ -17,7 +17,7 @@ Deze repository bevat geen matchdata.
 ## Gebruik
 
 1. Open de app en ga naar **Importeren**.
-2. Sleep er Click&Scout-PDF's, een volledige matchmap (met submappen voor de tegenstander) of een zip in.
+2. Sleep er Click&Scout-PDF's, `.dvw`-bestanden, een volledige matchmap (met submappen voor de tegenstander) of een zip in.
    Rapporten van dezelfde match worden automatisch samengevoegd. De legende-PDF wordt overgeslagen.
 3. Kies bovenaan je **eigen ploeg** (wordt automatisch geraden) en eventueel een type match
    (bv. hoofdmatch/reserven).
@@ -26,7 +26,7 @@ Deze repository bevat geen matchdata.
    - **Focuspunten**: werkpunten van je eigen ploeg gerangschikt op geschat puntenverlies per match, elk met
      onderbouwing en een trainingsfocus; verloop van de sets per fase (0–8, 8–16, 16–21, 21–einde), aanval per
      fase per speler, opslag per serveerder (fouten, druk, landingsplaats) en side-out/break per match.
-   - **Match**: beide ploegen vergeleken, cijfers per set, spelers met opstelling per set, evaluaties per
+   - **Match**: beide ploegen vergeleken, puntverloop per set met reeksen, time-outs en side-out/break per rotatie (uit `.dvw`), cijfers per set, spelers met opstelling per set, evaluaties per
      vaardigheid (`= / - ! + #`), aanval per fase, en aanvals-/opslagrichtingen per speler, type en rotatie.
    - **Spelers**: profiel per speler over alle matchen, met evolutie, fases, aanvalstypes en richtingen.
    - **Tegenstander**: scoutingrapport met bovenaan een **speelplan** (op wie en waar serveren, wat blokken per
@@ -34,6 +34,17 @@ Deze repository bevat geen matchdata.
      Standaard per matchtype (A-ploeg en reserven apart). Afdrukbaar als PDF.
    - **Data**: overzicht van welke rapporten per match zijn ingeladen, resultaten van de controles,
      export/import als JSON.
+
+## DataVolley-bestanden (.dvw)
+
+Click&Scout kan een scout exporteren naar *Data Volley 2007*; dat levert een `.dvw`-bestand op (naam begint met `&`).
+Dat is de meest complete bron: elke balcontact zit erin. De app leidt er dezelfde rapporten uit af als uit de PDF's
+(Match Report, statistieken, aanval per fase, richtingen, receptie, distributie), exact geteld in plaats van via
+beeldherkenning, en daarnaast het **puntverloop** rally per rally: stand, serveerder, rotatie, tijdstip, hoe het punt
+viel. Daarmee worden side-out en break exact (ook per rotatie) en komen reeksen en tijd tussen punten beschikbaar.
+
+Staan voor dezelfde match zowel PDF's als een `.dvw` in de app, dan krijgt de `.dvw` voorrang. Matchtype (hoofd/reserven)
+wordt afgeleid uit de bestandsnaam (`HOOFD`/`RES`) of overgenomen van de PDF's van dezelfde match.
 
 ## Ondersteunde rapporten
 
@@ -80,6 +91,7 @@ Handige scripts (Node ≥ 22 met TypeScript type-stripping):
 
 - `node scripts/parse.ts <map>`: alle PDF's in een map parsen en de resultaten van de controles tonen.
 - `node scripts/dump.ts <pdf>`: herkende tekst per regel met x-posities.
+- `node scripts/dvw.ts <bestand.dvw>`: een DataVolley-bestand inlezen en de afgeleide rapporten samenvatten.
 - `node scripts/arrowcheck.ts`: herkende pijlen vergelijken met de aantallen in de statistieken (map `samples`).
 - `scripts/glyph-tools/`: de tekenbibliotheek uitbreiden als er onbekende tekens opduiken.
 
@@ -90,7 +102,7 @@ GitHub Pages.
 
 ```
 src/parser/   PDF → tekst-items en rasters (pdf.ts), tekenherkenning (ocr.ts), tabellen (reports.ts),
-              pijlen (arrows.ts, graphics.ts)
+              pijlen (arrows.ts, graphics.ts); DataVolley-bestanden (dvw.ts)
 src/model/    datatypes
 src/lib/      import, opslag, analyse en inzichten
 src/views/    schermen;  src/components/  grafieken, veld, UI

@@ -4,12 +4,13 @@ import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 import JSZip from 'jszip';
 import { readPdf } from '../parser/pdf.ts';
 import { parseReport } from '../parser/reports.ts';
+import { parseDvw, decodeDvw } from '../parser/dvw.ts';
 import type { ParsedReport } from '../model/types.ts';
 
 pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
 
 export interface ImportItem { name: string; data: Uint8Array }
-export interface ImportResult { name: string; report?: ParsedReport; error?: string }
+export interface ImportResult { name: string; reports?: ParsedReport[]; error?: string }
 
 export async function expandFiles(files: File[]): Promise<ImportItem[]> {
   const out: ImportItem[] = [];
@@ -18,10 +19,10 @@ export async function expandFiles(files: File[]): Promise<ImportItem[]> {
     if (/\.zip$/i.test(f.name)) {
       const zip = await JSZip.loadAsync(await f.arrayBuffer());
       for (const entry of Object.values(zip.files)) {
-        if (entry.dir || !/\.pdf$/i.test(entry.name) || /__MACOSX/.test(entry.name)) continue;
+        if (entry.dir || !/\.(pdf|dvw)$/i.test(entry.name) || /__MACOSX/.test(entry.name)) continue;
         out.push({ name: entry.name, data: await entry.async('uint8array') });
       }
-    } else if (/\.pdf$/i.test(f.name)) {
+    } else if (/\.(pdf|dvw)$/i.test(f.name)) {
       out.push({ name: path, data: new Uint8Array(await f.arrayBuffer()) });
     }
   }
@@ -36,8 +37,9 @@ export async function parseItems(items: ImportItem[], onProgress?: (done: number
     onProgress?.(i, items.length, it.name);
     await new Promise(r => setTimeout(r, 0)); // UI laten ademen
     try {
-      const content = await readPdf(pdfjs as never, it.data);
-      res.push({ name: it.name, report: parseReport(content, it.name.split('/').pop()) });
+      const file = it.name.split('/').pop();
+      if (/\.dvw$/i.test(it.name)) res.push({ name: it.name, reports: parseDvw(decodeDvw(it.data), file) });
+      else res.push({ name: it.name, reports: [parseReport(await readPdf(pdfjs as never, it.data), file)] });
     } catch (e) {
       res.push({ name: it.name, error: e instanceof Error ? e.message : String(e) });
     }

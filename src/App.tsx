@@ -1,3 +1,4 @@
+import logo from './assets/vckalken-logo.png';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { Match } from './model/types.ts';
 import { loadMatches, saveMatches, getOwnTeam, setOwnTeam, deleteMatch, clearAll } from './lib/db.ts';
@@ -62,8 +63,8 @@ export default function App() {
     <>
       <header className="app-header">
         <div className="brand">
-          <svg className="brand-mark" viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="14" fill="none" stroke="var(--accent)" strokeWidth="2.5" /><path d="M16 2c-4 6-4 22 0 28M3 11c8 2 18 2 26 0M4 22c8-3 16-3 24 0" fill="none" stroke="var(--accent)" strokeWidth="2" /></svg>
-          <h1>ClickAndScout Analyzer</h1>
+          <img className="brand-logo" src={logo} alt="VC Kalken" />
+          <h1>Scouting<span className="brand-sub">Matchanalyse uit Click&amp;Scout</span></h1>
         </div>
         <nav className="tabs" aria-label="Hoofdmenu">
           {TABS.map(t => <button key={t.id} className={tab === t.id ? 'active' : ''} onClick={() => go(t.id)}>{t.label}</button>)}
@@ -90,7 +91,7 @@ export default function App() {
         {!loaded ? <p className="muted">Laden…</p> :
           tab === 'import' ? <ImportView existing={matches} onImported={onImported} go={go} /> :
           tab === 'data' ? <DataView ctx={ctx} onDelete={onDelete} onClear={onClear} onImported={onImported} /> :
-          !matches.length ? <div className="card empty"><h2>Nog geen matchen</h2><p>Importeer eerst Click&amp;Scout-PDF's.</p><button className="primary" onClick={() => go('import')}>Naar importeren</button></div> :
+          !matches.length ? <div className="card empty"><h2>Nog geen matchen</h2><p>Importeer eerst Click&amp;Scout-PDF's of DataVolley-bestanden (.dvw).</p><button className="primary" onClick={() => go('import')}>Naar importeren</button></div> :
           tab === 'season' ? <SeasonView ctx={ctx} /> :
           tab === 'focus' ? <FocusView ctx={ctx} /> :
           tab === 'match' ? <MatchView ctx={ctx} matchId={id} /> :

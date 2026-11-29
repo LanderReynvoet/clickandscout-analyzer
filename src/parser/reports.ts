@@ -379,6 +379,7 @@ export function parseReport(content: PdfContent, fileName?: string): ParsedRepor
     case 'attackStatistics': return { type, ...base, ...parseAttack(content.pages) };
     case 'teamReception': return { type, ...base, ...parseReception(content) };
     case 'teamDistribution': return { type, ...base, ...parseDistribution(content) };
+    case 'rallies': throw new Error('Puntverloop komt enkel uit .dvw-bestanden');
     default: return { type, ...base, ...parseDirections(content, type) };
   }
 }

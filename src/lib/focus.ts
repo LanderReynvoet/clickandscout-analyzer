@@ -3,6 +3,7 @@
 import { arrowsOf, playerSeasons, summarize, teamKpis, pctFmt, type TeamMatch } from './analysis.ts';
 import { receptionByRotation, weakZones } from './rotations.ts';
 import type { ReceptionData } from '../model/types.ts';
+import { exactRallyStats, rotationRallyStats } from './rallies.ts';
 
 /** Doelwaarden (amateur-/regionaal niveau); bewust eenvoudig en in één plek aanpasbaar. */
 export const TARGETS = {
@@ -37,9 +38,11 @@ export function segmentTotals(tms: TeamMatch[]): { label: string; for: number; a
 }
 
 // ---------- side-out / break ----------
-export interface RallyStats { so: number; soOpp: number; soPct: number | null; bp: number; bpServes: number; bpPct: number | null }
+export interface RallyStats { so: number; soOpp: number; soPct: number | null; bp: number; bpServes: number; bpPct: number | null; exact?: boolean }
 /** Benadering: side-outs = gewonnen punten − break points (BP zoals Click&Scout ze telt). */
 export function rallyStats(tm: TeamMatch): RallyStats | null {
+  const exact = exactRallyStats(tm);
+  if (exact) return { ...exact, exact: true };
   if (!tm.mr || !tm.oppMr) return null;
   const bp = tm.mr.totals.points.bp, so = tm.pointsFor - bp, soOpp = tm.oppMr.totals.serve.tot, bpServes = tm.mr.totals.serve.tot;
   return { so, soOpp, soPct: soOpp ? so / soOpp : null, bp, bpServes, bpPct: bpServes ? bp / bpServes : null };
@@ -196,6 +199,19 @@ export function focusItems(tms: TeamMatch[]): FocusItem[] {
       detail: `Efficiëntie ${pctFmt(g.pos.eff)} na positieve receptie (${g.pos.n}) maar ${pctFmt(g.neg.eff)} in transitie/negatieve receptie (${g.neg.n}).`,
       advice: 'Individueel werken op aanvallen uit een moeilijke situatie (verre/hoge pass, korte aanloop).',
       impact: (g.pos.eff - g.neg.eff) * g.neg.n * 0.3 / nM,
+    });
+  }
+  // side-out per rotatie, exact uit het puntverloop (.dvw)
+  const soRows = rotationRallyStats(tms).filter(r => r.soN >= 8);
+  if (soRows.length >= 3) {
+    const soAll = soRows.reduce((a, r) => a + r.so, 0) / soRows.reduce((a, r) => a + r.soN, 0);
+    const lo = soRows.reduce((a, b) => (b.so / b.soN < a.so / a.soN ? b : a));
+    const p = lo.so / lo.soN;
+    if (soAll - p > 0.08) out.push({
+      id: 'so-rot', area: 'Rotatie', title: `Side-out in rotatie S${lo.rot}`,
+      detail: `In S${lo.rot} wint de ploeg ${pctFmt(p)} van de rally's op opslag van de tegenstander (${lo.so}/${lo.soN}), tegenover ${pctFmt(soAll)} gemiddeld over alle rotaties. Exact geteld uit het puntverloop.`,
+      advice: `Side-out-oefenvormen specifiek in S${lo.rot}: receptieopstelling en aanvalsopties (wie is voor, waar staat de spelverdeler) in die rotatie automatiseren, ook met een tweede optie na mindere receptie.`,
+      impact: ((soAll - p) * lo.soN) / nM, value: p, target: soAll, higherIsBetter: true,
     });
   }
   return out.sort((a, b) => b.impact - a.impact);

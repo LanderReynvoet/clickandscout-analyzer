@@ -3,11 +3,12 @@ import type { AppCtx } from '../App.tsx';
 import type { Match, ReportType } from '../model/types.ts';
 import { exportJson, importJson } from '../lib/db.ts';
 import { mergeIntoMatches } from '../lib/merge.ts';
-import { dateFmt, teamKey } from '../lib/analysis.ts';
+import { dateFmt } from '../lib/analysis.ts';
+import { sameTeam } from '../model/teams.ts';
 import { TYPE_LABEL } from './ImportView.tsx';
 
-const TYPES: ReportType[] = ['matchReport', 'generalStatistics', 'attackStatistics', 'playerAttackDirectionsByType', 'playerAttackDirections', 'teamAttackDirections', 'playerServeDirections', 'teamReception', 'teamDistribution'];
-const SHORT: Record<ReportType, string> = { matchReport: 'MR', generalStatistics: 'GS', attackStatistics: 'AS', playerAttackDirectionsByType: 'AT', playerAttackDirections: 'AD', teamAttackDirections: 'TA', playerServeDirections: 'SD', teamReception: 'RE', teamDistribution: 'DI' };
+const TYPES: ReportType[] = ['matchReport', 'generalStatistics', 'attackStatistics', 'playerAttackDirectionsByType', 'playerAttackDirections', 'teamAttackDirections', 'playerServeDirections', 'teamReception', 'teamDistribution', 'rallies'];
+const SHORT: Record<ReportType, string> = { matchReport: 'MR', generalStatistics: 'GS', attackStatistics: 'AS', playerAttackDirectionsByType: 'AT', playerAttackDirections: 'AD', teamAttackDirections: 'TA', playerServeDirections: 'SD', teamReception: 'RE', teamDistribution: 'DI', rallies: 'PV' };
 
 export function DataView({ ctx, onDelete, onClear, onImported }: { ctx: AppCtx; onDelete: (id: string) => Promise<void>; onClear: () => Promise<void>; onImported: (ms: Match[]) => Promise<void> }) {
   const fileRef = useRef<HTMLInputElement>(null);
@@ -49,14 +50,14 @@ export function DataView({ ctx, onDelete, onClear, onImported }: { ctx: AppCtx; 
             {ctx.matches.flatMap(m => {
               const teams = [m.header.home, m.header.away];
               return teams.map((t, i) => {
-                const reps = m.reports.filter(r => (r.team ? teamKey(r.team) === teamKey(t) : r.type === 'matchReport'));
+                const reps = m.reports.filter(r => (r.team ? sameTeam(r.team, t) : r.type === 'matchReport' || r.type === 'rallies'));
                 const checks = reps.flatMap(r => r.checks);
                 const bad = checks.filter(c => !c.ok);
                 return (
                   <tr key={m.id + t}>
                     {i === 0 ? <td rowSpan={2}>{dateFmt(m.header.date)} {m.header.time}</td> : null}
                     {i === 0 ? <td rowSpan={2} className="l"><a href={`#match/${encodeURIComponent(m.id)}`}>{m.header.home} – {m.header.away}</a> <span className="muted">{m.header.setsHome}-{m.header.setsAway}</span></td> : null}
-                    {i === 0 ? <td rowSpan={2} className="l">{m.header.label}</td> : null}
+                    {i === 0 ? <td rowSpan={2} className="l">{m.header.label}{m.reports.some(r => r.source === 'dvw') && <> <span className="badge" title="Gegevens uit een DataVolley-bestand (.dvw)">.dvw</span></>}</td> : null}
                     <td className="l">{t}</td>
                     {TYPES.map(ty => <td key={ty}>{reps.some(r => r.type === ty) ? '✓' : <span className="muted">·</span>}</td>)}
                     <td title={bad.map(b => b.msg).join('\n')}>{bad.length ? <span className="icon-warn">{bad.length} ⚠</span> : <span className="icon-good">✓ {checks.length}</span>}</td>
@@ -67,7 +68,7 @@ export function DataView({ ctx, onDelete, onClear, onImported }: { ctx: AppCtx; 
             })}
           </tbody>
         </table></div>
-        <p className="small muted">{TYPES.map(t => `${SHORT[t]} = ${TYPE_LABEL[t]}`).join(' · ')}. Match Report geldt voor beide ploegen.</p>
+        <p className="small muted">{TYPES.map(t => `${SHORT[t]} = ${TYPE_LABEL[t]}`).join(' · ')}. Match Report en puntverloop gelden voor beide ploegen. Puntverloop is enkel beschikbaar uit een .dvw-bestand.</p>
       </section>
     </>
   );

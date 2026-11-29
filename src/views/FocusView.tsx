@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 import type { AppCtx } from '../App.tsx';
 import { teamMatches, allTeams, pctFmt, dateFmt, playerSeasons, arrowsOf, skillEff } from '../lib/analysis.ts';
 import { focusItems, phaseGaps, rallyStats, segmentTotals, setSegments, SEG_LABELS, TARGETS } from '../lib/focus.ts';
+import { rotationRallyStats } from '../lib/rallies.ts';
 import { PhaseGapChart, SegmentBars, TargetBar } from '../components/Gauges.tsx';
 import { Tile, tone } from '../components/ui.tsx';
 
@@ -11,6 +12,7 @@ export function FocusView({ ctx }: { ctx: AppCtx }) {
   const gaps = useMemo(() => phaseGaps(tms), [tms]);
   const segs = useMemo(() => segmentTotals(tms), [tms]);
   const rallies = tms.map(rallyStats);
+  const rotRows = useMemo(() => rotationRallyStats(tms), [tms]);
   const servers = useMemo(() => playerSeasons(tms).filter(p => p.mr.serve.tot >= 3).sort((a, b) => b.mr.serve.tot - a.mr.serve.tot), [tms]);
   const serveArrows = useMemo(() => arrowsOf(tms, 'serve'), [tms]);
   const teamName = allTeams(ctx.matches).find(t => t.key === ctx.own)?.name ?? '';
@@ -23,7 +25,7 @@ export function FocusView({ ctx }: { ctx: AppCtx }) {
       <section className="row spread"><h2 style={{ margin: 0 }}>{teamName} · focuspunten</h2><span className="muted small">{tms.length} match(en){ctx.label ? ` · ${ctx.label}` : ' · tip: filter bovenaan op één matchtype'}</span></section>
 
       <section className="tiles">
-        <Tile label="Side-out (benadering)" value={pctFmt(soN ? so / soN : null)} sub={`${so} van ${soN} rally's op opslag tegenstander`} />
+        <Tile label={rallies.every(r => r?.exact) ? 'Side-out' : 'Side-out (benadering)'} value={pctFmt(soN ? so / soN : null)} sub={`${so} van ${soN} rally's op opslag tegenstander`} />
         <Tile label="Break (BP per opslag)" value={pctFmt(bpN ? bp / bpN : null)} sub={`${bp} break points op ${bpN} eigen opslagen`} />
         <Tile label="Werkpunten gevonden" value={items.length} sub="gerangschikt op geschat puntenverlies" />
       </section>
@@ -90,6 +92,20 @@ export function FocusView({ ctx }: { ctx: AppCtx }) {
         <p className="small muted">E% = Click&amp;Scout-opslagefficiëntie (aandeel opslagen die de receptie onder druk zetten: # / + ! samen). Landingsplaats uit de opslagpijlen, gezien vanuit de serveerder; "diep" = laatste derde van het veld.</p>
       </section>
 
+      {rotRows.length > 0 && (
+        <section className="card">
+          <h3>Side-out en break per rotatie (uit .dvw)</h3>
+          <div className="table-wrap"><table>
+            <thead><tr><th className="l">Rotatie</th><th>Side-out</th><th>SO %</th><th>Break</th><th>BP %</th></tr></thead>
+            <tbody>{rotRows.map(r => (
+              <tr key={r.rot}><td className="l">S{r.rot}</td><td>{r.so}/{r.soN}</td><td className={tone(r.soN ? r.so / r.soN : null, 0.6, 0.45)}>{pctFmt(r.soN ? r.so / r.soN : null)}</td>
+                <td>{r.bp}/{r.bpN}</td><td className={tone(r.bpN ? r.bp / r.bpN : null, 0.45, 0.3)}>{pctFmt(r.bpN ? r.bp / r.bpN : null)}</td></tr>
+            ))}</tbody>
+          </table></div>
+          <p className="small muted">Enkel matchen waarvoor een .dvw-bestand ingeladen is. Rotatie = positie van de eigen spelverdeler.</p>
+        </section>
+      )}
+
       <section className="card">
         <h3>Side-out en break per match</h3>
         <div className="table-wrap"><table>
@@ -98,7 +114,7 @@ export function FocusView({ ctx }: { ctx: AppCtx }) {
             <tr key={tm.match.id} className="clickable" onClick={() => ctx.go('match', tm.match.id)}><td className="l">{dateFmt(tm.date)} {tm.isHome ? 'vs' : '@'} {tm.opp} <span className="muted">{tm.label}</span></td><td>{r ? `${r.so}/${r.soOpp}` : '–'}</td><td>{pctFmt(r?.soPct)}</td><td>{r ? `${r.bp}/${r.bpServes}` : '–'}</td><td>{pctFmt(r?.bpPct)}</td></tr>
           ); })}</tbody>
         </table></div>
-        <p className="small muted">Benaderd uit het Match Report: side-outs = gewonnen punten − break points (BP zoals Click&amp;Scout ze telt), gedeeld door het aantal opslagen van de tegenstander.</p>
+        <p className="small muted">Matchen met een .dvw-bestand worden exact geteld uit het puntverloop. Anders benaderd uit het Match Report: side-outs = gewonnen punten − break points (BP zoals Click&amp;Scout ze telt), gedeeld door het aantal opslagen van de tegenstander.</p>
       </section>
     </>
   );
