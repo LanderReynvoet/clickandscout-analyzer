@@ -4,7 +4,7 @@ import type {
   PlayerAttackPhases, PlayerSkills, SkillLine, Sym, AttackPhase, ReceptionData, DistributionData,
 } from '../model/types.ts';
 import { SYMBOLS } from '../model/types.ts';
-import { teamKey } from '../model/teams.ts';
+import { teamKey, sameTeam } from '../model/teams.ts';
 
 export { teamKey };
 
@@ -46,7 +46,7 @@ export function teamMatch(m: Match, key: string): TeamMatch | null {
   const isHome = teamKey(h.home) === key;
   if (!isHome && teamKey(h.away) !== key) return null;
   const mrRep = m.reports.find(r => r.type === 'matchReport') as MatchReportData | undefined;
-  const mine = <T,>(type: string) => m.reports.find(r => r.type === type && r.team && teamKey(r.team) === key) as T | undefined;
+  const mine = <T,>(type: string) => m.reports.find(r => r.type === type && r.team && sameTeam(r.team, key)) as T | undefined;
   const setScores = h.sets.map(s => ({ for: isHome ? s.home : s.away, against: isHome ? s.away : s.home }));
   const setsFor = isHome ? h.setsHome : h.setsAway, setsAgainst = isHome ? h.setsAway : h.setsHome;
   return {
@@ -54,7 +54,7 @@ export function teamMatch(m: Match, key: string): TeamMatch | null {
     isHome, setsFor, setsAgainst, won: setsFor > setsAgainst,
     pointsFor: isHome ? h.pointsHome : h.pointsAway, pointsAgainst: isHome ? h.pointsAway : h.pointsHome,
     setScores, label: h.label, date: h.date,
-    mr: mrRep?.teams.find(t => teamKey(t.team) === key), oppMr: mrRep?.teams.find(t => teamKey(t.team) !== key),
+    mr: mrRep?.teams.find(t => sameTeam(t.team, key)), oppMr: mrRep?.teams.find(t => !sameTeam(t.team, key)),
     gs: mine('generalStatistics'), as: mine('attackStatistics'),
     byType: mine('playerAttackDirectionsByType'), playerDirs: mine('playerAttackDirections'),
     teamDirs: mine('teamAttackDirections'), serveDirs: mine('playerServeDirections'),

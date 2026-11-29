@@ -6,7 +6,7 @@ import {
   type PerSet, type PlayerAttackPhases, type PlayerSkills, type ReportType, type SkillLine, type Sym,
 } from '../model/types.ts';
 import { parseDirections, parseReception, parseDistribution } from './graphics.ts';
-import { cleanTeam, teamKey } from '../model/teams.ts';
+import { cleanTeam, teamKey, sameTeam } from '../model/teams.ts';
 export { cleanTeam, teamKey };
 
 // ---------- helpers ----------
@@ -243,7 +243,7 @@ function parseMatchReport(page: PageContent): Omit<MatchReportData, 'checks'> & 
       const won = r.pointsWon.serve + r.pointsWon.attack + r.pointsWon.block + r.pointsWon.oppErr;
       const sc = header.sets[i];
       if (!sc) return;
-      const isHome = teamKey(t.team) === teamKey(header.home);
+      const isHome = sameTeam(t.team, header.home);
       const exp = isHome ? sc.home : sc.away;
       checks.push({ ok: won === exp, msg: `${t.team} set ${i + 1}: punten (opslag+aanval+blok+fout tgst = ${won}) = setscore (${exp})` });
     });

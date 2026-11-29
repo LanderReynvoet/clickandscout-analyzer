@@ -36,7 +36,7 @@ interface PlayerLabel { number: number; name: string; page: number; x: number; y
 function playerLabels(c: PdfContent, xMax: number, yMin = 135): PlayerLabel[] {
   const out: PlayerLabel[] = [];
   c.pages.forEach((p, pi) => {
-    const items = p.texts.filter(t => t.x < xMax && t.y > yMin && t.y < p.height - 25 && !/Release|Reception|Directions|receptie|richting/i.test(t.text));
+    const items = p.texts.filter(t => t.x < xMax && t.y > yMin && !/Release|Reception|Directions|receptie|richting/i.test(t.text));
     const used = new Set<TextItem>();
     for (const t of items) {
       if (used.has(t)) continue;
