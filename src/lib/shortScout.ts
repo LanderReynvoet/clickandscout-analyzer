@@ -99,7 +99,7 @@ export function shortScout(tms: TeamMatch[]): Block[] {
   const recs = [...rec.entries()].filter(([, o]) => o.n >= 6);
   const recAvg = recs.reduce((s, [, o]) => s + o.pos, 0) / Math.max(1, recs.reduce((s, [, o]) => s + o.n, 0));
   const weakRec = [...recs].sort((a, b) => a[1].pos / a[1].n - b[1].pos / b[1].n)[0];
-  if (weakRec && weakRec[1].pos / weakRec[1].n < recAvg) gen.push(`Opslaan op **${nm(weakRec[0], weakRec[1].name)}**: ${pc(weakRec[1].pos, weakRec[1].n)} positief op ${weakRec[1].n} recepties (ploeg ${Math.round(recAvg * 100)}%)${weakRec[1].err ? `, ${weakRec[1].err} receptiefouten` : ''}.`);
+  if (weakRec && weakRec[1].pos / weakRec[1].n < recAvg) gen.push(`Opslaan op **${nm(weakRec[0], weakRec[1].name)}**: ${pc(weakRec[1].pos, weakRec[1].n)} positief op ${weakRec[1].n} recepties (ploeg ${Math.round(recAvg * 100)}%)${weakRec[1].err ? `, ${weakRec[1].err} receptiefout${weakRec[1].err > 1 ? 'en' : ''}` : ''}.`);
   const so = sideOutByServe(tms).zones.filter(z => z.n >= 4);
   if (so.length >= 2) { const w = so.reduce((a, b) => (b.won / b.n < a.won / a.n ? b : a)); gen.push(`Beste opslagzone: **${w.key}** (zij halen daar maar ${pc(w.won, w.n)} side-out).`); }
   const am = attackByMoment(tms), mt = am.totals['Money-time'];
@@ -210,9 +210,9 @@ export function shortScout(tms: TeamMatch[]): Block[] {
     rP.push(`Sterkste rotatie: **S${best.rot}** (${pc(best.won, best.n)} punten); zwakste: **S${worst.rot}** (${pc(worst.won, worst.n)}).`);
   }
   const rs = rotationRallyStats(tms).filter(r => r.soN >= 5);
-  if (rs.length >= 3) { const w = rs.reduce((a, b) => (b.so / b.soN < a.so / a.soN ? b : a)); rP.push(`Zwakste side-out: **S${w.rot}** (${pc(w.so, w.soN)}): daar opslagdruk zetten.`); }
+  if (rs.length >= 3) { const w = rs.reduce((a, b) => (b.so / b.soN < a.so / a.soN ? b : a)); rP.push(`Als wij opslaan: zwakste side-out in **S${w.rot}** (${pc(w.so, w.soN)}), daar opslagdruk zetten.`); }
   const rb = rotationRallyStats(tms).filter(r => r.bpN >= 5);
-  if (rb.length >= 3) { const b = rb.reduce((a, c) => (c.bp / c.bpN > a.bp / a.bpN ? c : a)); rP.push(`Gevaarlijkste opslagrotatie: **S${b.rot}** (${pc(b.bp, b.bpN)} breaks): receptie extra scherp.`); }
+  if (rb.length >= 3) { const b = rb.reduce((a, c) => (c.bp / c.bpN > a.bp / a.bpN ? c : a)); rP.push(`Als zij opslaan: meeste breakpunten in **S${b.rot}** (${pc(b.bp, b.bpN)}), dan receptie extra scherp.`); }
   if (rP.length) out.push({ title: 'Rotaties', who: 'coach en iedereen', points: rP, visual: { kind: 'rotations', items: rotationPoints(tms).map(r => ({ rot: r.rot, v: r.n ? r.won / r.n : 0, n: r.n })) } });
   return out;
 }

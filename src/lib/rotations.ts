@@ -47,14 +47,16 @@ export function posCount(z: ReceptionZone): number {
 }
 
 /** Receptie per zone, opgeteld over rotaties (en eventueel over meerdere matchen). */
+const STD6: Record<string, string> = { '7': '5', '8': '6', '9': '1' };
 export function receptionByZone(recs: ReceptionData[], rotation?: string): Map<string, ZoneAgg> {
   const m = new Map<string, ZoneAgg>();
   for (const rec of recs) for (const r of rec.rotations) {
     if (rotation && r.rotation !== rotation) continue;
     for (const z of r.zones) {
-      const a = m.get(z.zone) ?? { zone: z.zone, tot: 0, pos: 0, err: 0 };
+      const key = STD6[z.zone] ?? z.zone; // midden van het veld (7-8-9) telt bij de gewone zones 5-6-1
+      const a = m.get(key) ?? { zone: key, tot: 0, pos: 0, err: 0 };
       a.tot += z.tot ?? 0; a.pos += posCount(z); a.err += z.err ?? 0;
-      m.set(z.zone, a);
+      m.set(key, a);
     }
   }
   return m;

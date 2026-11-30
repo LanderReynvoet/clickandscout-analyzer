@@ -1,6 +1,6 @@
 // Receptie per rotatie/zone en spelverdeling per rotatie (halve velden, net bovenaan).
 import type { DistributionData, ReceptionData } from '../model/types.ts';
-import { RECEPTION_ZONES, ATTACK_ZONES } from '../model/types.ts';
+import { ATTACK_ZONES } from '../model/types.ts';
 import { ROTATIONS, receptionByZone, distributionByZone, setterTendencies, type ZoneAgg, type DistAgg } from '../lib/rotations.ts';
 import { pctFmt } from '../lib/analysis.ts';
 
@@ -18,15 +18,15 @@ function HalfCourt({ rows, children, title }: { rows: number; children: React.Re
   );
 }
 
-/** 3x3 receptiezones: positiviteit groot, aantal en fouten klein; tint = aandeel van de recepties. */
+/** Receptiezones (voor 4-3-2, achter 5-6-1): positiviteit groot, aantal en fouten klein; tint = aandeel van de recepties. */
 export function ReceptionGrid({ zones, title }: { zones: Map<string, ZoneAgg>; title: string }) {
   const total = [...zones.values()].reduce((a, z) => a + z.tot, 0);
   const max = Math.max(1, ...[...zones.values()].map(z => z.tot));
   return (
-    <HalfCourt rows={3} title={`${title}: ${total} recepties`}>
-      {RECEPTION_ZONES.flatMap((row, d) => row.map((zone, l) => {
+    <HalfCourt rows={2} title={`${title}: ${total} recepties`}>
+      {ATTACK_ZONES.flatMap((row, d) => row.map((zone, l) => {
         const z = zones.get(zone);
-        const x = (l * CW) / 3, y = (d * CH) / 3, w = CW / 3, h = CH / 3;
+        const x = (l * CW) / 3, y = (d * CH) / 2, w = CW / 3, h = CH / 2;
         if (!z || !z.tot) return null;
         const pct = Math.round((z.pos / z.tot) * 100);
         return (
@@ -67,7 +67,7 @@ export function DistributionGrid({ zones, title }: { zones: Map<string, DistAgg>
   );
 }
 
-const rotTitle = (r: string) => `${r} (spelverdeler op ${r.slice(1)})`;
+const Cap = ({ r, n, unit }: { r: string; n: number; unit: string }) => <figcaption><b>{r}</b> <span className="muted">spelverdeler op {r.slice(1)}</span><span className="cap-n">{n} {unit}</span></figcaption>;
 
 export function ReceptionPanel({ recs, players = true }: { recs: ReceptionData[]; players?: boolean }) {
   const all = receptionByZone(recs);
@@ -75,14 +75,14 @@ export function ReceptionPanel({ recs, players = true }: { recs: ReceptionData[]
   return (
     <>
       <div className="rot-grid">
-        <figure><figcaption><b>Alle rotaties</b></figcaption><ReceptionGrid zones={all} title="Receptie alle rotaties" /></figure>
+        <figure><figcaption><b>Alle rotaties</b><span className="cap-n">{[...all.values()].reduce((a, x) => a + x.tot, 0)} rec.</span></figcaption><ReceptionGrid zones={all} title="Receptie alle rotaties" /></figure>
         {ROTATIONS.map(r => {
           const z = receptionByZone(recs, r);
           const n = [...z.values()].reduce((a, x) => a + x.tot, 0);
-          return <figure key={r}><figcaption>{rotTitle(r)} · {n} rec.</figcaption><ReceptionGrid zones={z} title={`Receptie ${r}`} /></figure>;
+          return <figure key={r}><Cap r={r} n={n} unit="rec." /><ReceptionGrid zones={z} title={`Receptie ${r}`} /></figure>;
         })}
       </div>
-      <p className="small muted">Eigen helft met het net bovenaan, gezien van achter de ontvangers. Groot = positieve receptie (+#) %, klein = aantal en fouten; donkerder = meer recepties in die zone.</p>
+      <p className="small muted">Hun helft, net bovenaan, gezien van achter de ontvangers: 4-3-2 vooraan, 5-6-1 achteraan. Groot = % positieve receptie (# of +), klein = aantal en fouten. Donkerder = meer recepties in die zone.</p>
       {players && lanePlayers.length > 0 && (
         <div className="table-wrap"><table>
           <thead><tr><th className="l">Ontvanger</th><th>Links</th><th>Midden</th><th>Rechts</th></tr></thead>
@@ -100,14 +100,14 @@ export function ReceptionPanel({ recs, players = true }: { recs: ReceptionData[]
 
 export function DistributionPanel({ dists }: { dists: DistributionData[] }) {
   const tend = setterTendencies(dists);
-  const ZL: Record<string, string> = { '4': 'pos. 4', '3': 'midden (3)', '2': 'pos. 2', '5': 'achter links (5)', '6': 'pipe (6)', '1': 'achter rechts (1)' };
+  const ZL: Record<string, string> = { '4': 'pos 4', '3': 'midden', '2': 'pos 2', '5': 'pos 5', '6': 'pos 6 (pipe)', '1': 'pos 1' };
   return (
     <>
       <div className="rot-grid">
-        <figure><figcaption><b>Alle rotaties</b></figcaption><DistributionGrid zones={distributionByZone(dists)} title="Distributie alle rotaties" /></figure>
+        <figure><figcaption><b>Alle rotaties</b><span className="cap-n">{tend.reduce((a, t) => a + t.tot, 0)} aanv.</span></figcaption><DistributionGrid zones={distributionByZone(dists)} title="Distributie alle rotaties" /></figure>
         {ROTATIONS.map(r => {
           const t = tend.find(x => x.rotation === r)!;
-          return <figure key={r}><figcaption>{rotTitle(r)} · {t.tot} aanv.</figcaption><DistributionGrid zones={distributionByZone(dists, r)} title={`Distributie ${r}`} /></figure>;
+          return <figure key={r}><Cap r={r} n={t.tot} unit="aanv." /><DistributionGrid zones={distributionByZone(dists, r)} title={`Distributie ${r}`} /></figure>;
         })}
       </div>
       <div className="table-wrap"><table>

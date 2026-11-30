@@ -21,6 +21,7 @@ export function ShortScout({ tms, team, label, onBack }: { tms: TeamMatch[]; tea
           <div>
             <h2 style={{ margin: 0 }}>Scouting · {team}{label ? ` · ${label}` : ''}</h2>
             <span className="muted small">{tms.length} match(en): {tms.map(t => `${dateFmt(t.date)} vs ${t.opp}`).join(', ')}</span>
+            <div className="small legend-line"><span className="lg good" />kans voor ons <span className="lg bad" />opletten · S1–S6 = positie van hun spelverdeler · tussen haakjes = aantal keer</div>
           </div>
           <div className="row no-print">
             <button onClick={onBack}>Volledig rapport</button>
@@ -50,10 +51,12 @@ const mix = (c: string, a: number) => `color-mix(in srgb, ${c} ${Math.round(a)}%
 
 /** klein veld (net boven): 4-3-2 / 5-6-1 */
 function MiniCourt({ cells, small = false }: { cells: Record<number, { bg?: string; main?: string; sub?: string }>; small?: boolean }) {
+  const front = [4, 3, 2].some(z => cells[z]?.main);
   return (
     <div className={`mcourt${small ? ' small' : ''}`}>
       <div className="net" />
-      {LAYOUT.map(z => { const c = cells[z] ?? {}; return <div key={z} style={{ background: c.bg }}><span className="zn">{z}</span>{c.main && <strong>{c.main}</strong>}{c.sub && <span className="zs">{c.sub}</span>}</div>; })}
+      {!front && <div className="front-gap">voorzone</div>}
+      {(front ? LAYOUT : [5, 6, 1]).map(z => { const c = cells[z] ?? {}; return <div key={z} style={{ background: c.bg }}><span className="zn">{z}</span>{c.main && <strong>{c.main}</strong>}{c.sub && <span className="zs">{c.sub}</span>}</div>; })}
     </div>
   );
 }
@@ -69,8 +72,8 @@ function Vis({ v }: { v: Visual }) {
       <div className="vgrid">{v.items.map(s => (
         <div key={s.label} className="vitem">
           <div className="vhead"><strong>{s.label}</strong><span className={`badge t-${s.type.replace(/\W/g, '')}`}>{s.type}</span></div>
-          {s.arrows.length >= 3 ? <Court compact arrows={s.arrows} title={`Opslagen van ${s.label}`} /> : <MiniCourt small cells={shareCells(s.ends)} />}
-          <div className="small muted">{s.ace} aces · {s.err} fout · {s.n} opsl.</div>
+          {s.arrows.length >= 3 ? <Court compact arrows={s.arrows.map(a => ({ ...a, outcome: 'continue' as const }))} title={`Opslagen van ${s.label}`} /> : <MiniCourt small cells={shareCells(s.ends)} />}
+          <div className="small muted">{s.ace} {s.ace === 1 ? 'ace' : 'aces'} · {s.err} {s.err === 1 ? 'fout' : 'fouten'} · {s.n} opslagen</div>
         </div>
       ))}</div>
     );
@@ -79,7 +82,7 @@ function Vis({ v }: { v: Visual }) {
         <div key={a.label} className="vitem">
           <div className="vhead"><strong>{a.label}</strong><span className="small muted">{a.role}</span><span className="small">kill <strong>{pct(a.kill)}</strong></span></div>
           <DirCourt dirs={a.dirs} />
-          <div className="small">{a.dirs[0] && <>1e: <strong>{a.dirs[0].cat} {pct(a.dirs[0].share)}</strong></>}{a.dirs[1] && <> · 2e: {a.dirs[1].cat} {pct(a.dirs[1].share)}</>} <span className="muted">({a.n})</span></div>
+          <div className="small">{a.n < 6 && <span className="muted">weinig data · </span>}{a.dirs[0] && <>1e: <strong>{a.dirs[0].cat} {pct(a.dirs[0].share)}</strong></>}{a.dirs[1] && <> · 2e: {a.dirs[1].cat} {pct(a.dirs[1].share)}</>} <span className="muted">({a.n})</span></div>
         </div>
       ))}<div className="small muted" style={{ gridColumn: '1 / -1' }}>Aanvaller links, net in het midden. Dikke pijl = dominante richting, stippellijn = backup (gemiddelde van die aanvallen).</div></div>
     );
@@ -121,7 +124,7 @@ function Vis({ v }: { v: Visual }) {
       <div className="rbars">{[1, 6, 5, 4, 3, 2].map(r => { const o = v.items.find(x => x.rot === r); if (!o) return null;
         const best = Math.max(...v.items.map(x => x.v)), worst = Math.min(...v.items.map(x => x.v));
         return <div key={r}><span className="rl">S{r}</span><div className="bar"><i style={{ width: `${o.v * 100}%`, background: o.v === best ? 'var(--critical)' : o.v === worst ? 'var(--good)' : 'var(--accent)' }} /></div><span className="small">{o.v === best || o.v === worst ? <strong>{pct(o.v)}</strong> : pct(o.v)}</span></div>; })}
-        <div className="small muted">Punten gewonnen per rotatie (rood = hun sterkste, groen = hun zwakste).</div></div>
+        <p className="small muted rnote">Punten gewonnen per rotatie. Rood = hun sterkste (opletten), groen = hun zwakste (kans voor ons).</p></div>
     );
     case 'rotZones': case 'passZones': return (
       <div>{(v.items as { n: number; zones: Record<string, number>; player: string; rot?: number; q?: string }[]).map(r => { const tot = GROUPS.reduce((s, g) => s + g.zones.reduce((a, z) => a + (r.zones[z] ?? 0), 0), 0) || 1; return (
@@ -131,7 +134,7 @@ function Vis({ v }: { v: Visual }) {
           <span className="small">{r.player}</span>
         </div>
       ); })}
-      <div className="legend">{GROUPS.map(g => <span key={g.g}><span className="swatch" style={{ background: g.c }} />{g.g}</span>)}</div></div>
+      <div className="legend">{GROUPS.map(g => <span key={g.g}><span className="swatch" style={{ background: g.c }} />{g.g}</span>)}<span>· rechts: wie de bal het vaakst krijgt</span></div></div>
     );
     case 'block': {
       const slots = ['pos 4', 'pos 3', 'pos 2'];
@@ -159,7 +162,6 @@ function DirCourt({ dirs }: { dirs: { cat: string; share: number; x1: number; y1
       {[...dirs].reverse().map((d, ri) => { const i = dirs.length - 1 - ri; return (
         <g key={d.cat}>
           <line x1={X(d.x1)} y1={Y(d.y1)} x2={X(d.x2)} y2={Y(d.y2)} stroke={i ? 'var(--s2)' : 'var(--s1)'} strokeWidth={i ? 3 : 5} strokeDasharray={i ? '6 4' : undefined} markerEnd={`url(#dm-${i ? 'b' : 'a'})`} strokeLinecap="round" />
-          <text x={X(d.x2)} y={Y(d.y2) + (d.y2 > 0.85 ? -8 : 14)} textAnchor="middle" fontSize={11} fontWeight={i ? 400 : 700} fill="var(--ink-2)">{pct(d.share)}</text>
         </g>
       ); })}
     </svg>
@@ -172,9 +174,10 @@ function RecCourt({ players }: { players: { label: string; n: number; pos: numbe
   return (
     <div className="mcourt">
       <div className="net" />
-      {LAYOUT.map(z => { const ps = byZone.get(z) ?? []; const weak = ps.some(p => p.weak);
+      {![4, 3, 2].some(z => byZone.has(z)) && <div className="front-gap">voorzone</div>}
+      {([4, 3, 2].some(z => byZone.has(z)) ? LAYOUT : [5, 6, 1]).map(z => { const ps = byZone.get(z) ?? []; const weak = ps.some(p => p.weak);
         return <div key={z} style={{ background: weak ? mix('var(--critical)', 35) : ps.length ? 'var(--surface-2)' : undefined }}><span className="zn">{z}</span>
-          {ps.map(p => <span key={p.label} className="rc"><strong>{p.label.split(' ')[0]}</strong> {pct(p.pos)}</span>)}</div>; })}
+          {ps.map(p => <span key={p.label} className="rc"><strong>{p.label.split(' ')[0]}</strong> {pct(p.pos)} <span className="zs">({p.n})</span></span>)}</div>; })}
     </div>
   );
 }

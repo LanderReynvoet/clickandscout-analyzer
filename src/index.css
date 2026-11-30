@@ -341,3 +341,18 @@ tr:last-child td { border-bottom: none; }
 .sblock { padding: 18px 22px; }
 .plan h4 { text-transform: uppercase; letter-spacing: 0.04em; font-size: 0.85rem; color: var(--muted); }
 @media print { .brand-logo { padding: 0; } }
+.rot-grid figcaption { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 6px; min-height: 2.4em; }
+.rot-grid figcaption .cap-n { flex-basis: 100%; font-size: 0.74rem; color: var(--muted); }
+.rbars > p.rnote { display: block; margin: 6px 0 0; }
+.mcourt .front-gap { grid-column: 1 / -1; font-size: 0.62rem; color: var(--muted); text-align: center; border: 1px dashed var(--border); border-radius: 3px; padding: 1px 0; min-height: 0 !important; }
+.legend-line { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-top: 6px; color: var(--ink-2); }
+.legend-line .lg { width: 10px; height: 10px; border-radius: 2px; display: inline-block; }
+.legend-line .lg.good { background: color-mix(in srgb, var(--good) 45%, transparent); }
+.legend-line .lg.bad { background: color-mix(in srgb, var(--critical) 35%, transparent); margin-left: 8px; }
+@media print {
+  html, body, main { background: #fff !important; }
+  .sblock { break-inside: auto !important; }
+  .sblock h3, .sblock h3 + .muted { break-after: avoid; }
+  .vitem, .brot, .stack-row, .rbars > div, .mcourt, .sblock li { break-inside: avoid; }
+  .legend-line .lg { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}
