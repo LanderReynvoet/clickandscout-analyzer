@@ -1,0 +1,139 @@
+// Korte scouting per rol (uit .dvw-balcontacten van de tegenstander). Tekst met **bold** voor de kern.
+import type { TeamMatch } from './analysis.ts';
+import { rallyCtx, sideOutByServe, setterByPass, STD_ZONE, zoneLabel, typeLabel, topOf } from './patterns.ts';
+import { attackByMoment, blockStats, rotationPoints, rotationRallyStats } from './rallies.ts';
+
+export interface Block { title: string; who: string; points: string[] }
+const pc = (a: number, b: number) => `${b ? Math.round((100 * a) / b) : 0}%`;
+const std = (z: number | null | undefined) => (z == null ? null : STD_ZONE[z] ?? z);
+const inc = (m: Map<string, number>, k: string) => m.set(k, (m.get(k) ?? 0) + 1);
+const SERVE: Record<string, string> = { Q: 'jump', M: 'jump-float', H: 'float', N: 'float', T: 'float' };
+/** richting vanuit de aanvaller: lijn, diagonaal of midden (zones op het veld van de verdediger) */
+function dir(start: number | null, end: number | null): string | null {
+  const e = std(end); if (e == null) return null;
+  const left = [4, 5, 7], right = [2, 1, 9];
+  if (start === 4) return right.includes(e) ? 'lijn' : left.includes(e) ? 'diagonaal' : 'midden';
+  if (start === 2 || start === 1 || start === 9) return left.includes(e) ? 'lijn' : right.includes(e) ? 'diagonaal' : 'midden';
+  return e === 6 || e === 3 ? 'midden' : left.includes(e) ? 'zone ' + e : 'zone ' + e;
+}
+
+interface PStat { n: number; kills: number; errs: number; zones: Map<string, number>; types: Map<string, number>; dirs: Map<string, number>; ends: Map<string, number>; short: number; name: string }
+
+export function shortScout(tms: TeamMatch[]): Block[] {
+  const atk = new Map<number, PStat>(), rec = new Map<number, { n: number; pos: number; err: number; name: string }>();
+  const srv = new Map<number, { n: number; ace: number; err: number; types: Map<string, number>; ends: Map<string, number>; name: string }>();
+  const vsEnd = new Map<number, { n: number; k: number }>();
+  const slot = new Map<number, Map<string, number>>();
+  for (const { r, me, names } of rallyCtx(tms)) {
+    (r.front?.[me] ?? []).forEach((n, i) => { if (n != null) { const m = slot.get(n) ?? new Map(); inc(m, ['pos 4', 'pos 3', 'pos 2'][i]); slot.set(n, m); } });
+    for (const a of r.acts ?? []) {
+      if (a.t !== me) { // aanvallen van de andere ploeg tegen hen: waar vallen de punten?
+        if (a.k === 'A') { const e = std(a.ze); if (e != null) { const o = vsEnd.get(e) ?? { n: 0, k: 0 }; o.n++; if (a.e === '#') o.k++; vsEnd.set(e, o); } }
+        continue;
+      }
+      if (a.n == null) continue;
+      const name = names[a.n] ?? '';
+      if (a.k === 'A') {
+        const o = atk.get(a.n) ?? { n: 0, kills: 0, errs: 0, zones: new Map(), types: new Map(), dirs: new Map(), ends: new Map(), short: 0, name };
+        o.n++; if (a.e === '#') o.kills++; if (a.e === '=' || a.e === '/') o.errs++;
+        inc(o.zones, zoneLabel(a.z)); inc(o.types, typeLabel(a.ty));
+        const d = dir(a.z, a.ze ?? null); if (d) inc(o.dirs, d);
+        const e = std(a.ze); if (e != null) { inc(o.ends, `zone ${e}`); if ([2, 3, 4].includes(e)) o.short++; }
+        atk.set(a.n, o);
+      }
+      if (a.k === 'R') { const o = rec.get(a.n) ?? { n: 0, pos: 0, err: 0, name }; o.n++; if (a.e === '#' || a.e === '+') o.pos++; if (a.e === '=') o.err++; rec.set(a.n, o); }
+      if (a.k === 'S') {
+        const o = srv.get(a.n) ?? { n: 0, ace: 0, err: 0, types: new Map(), ends: new Map(), name };
+        o.n++; if (a.e === '#') o.ace++; if (a.e === '=') o.err++;
+        inc(o.types, SERVE[a.ty ?? ''] ?? 'onbekend'); const e = std(a.ze); if (e != null && a.e !== '=') inc(o.ends, `zone ${e}`);
+        srv.set(a.n, o);
+      }
+    }
+  }
+  const nm = (n: number, name: string) => `#${n}${name ? ' ' + name : ''}`;
+  const out: Block[] = [];
+  const zonePart = (o: PStat) => [...o.zones.entries()].filter(([z]) => z !== '?');
+  const mainZone = (o: PStat) => { const z = zonePart(o).sort((a, b) => b[1] - a[1])[0]; return z ? z[0] : null; };
+
+  // ---- algemeen ----
+  const gen: string[] = [];
+  const recs = [...rec.entries()].filter(([, o]) => o.n >= 6);
+  const recAvg = recs.reduce((s, [, o]) => s + o.pos, 0) / Math.max(1, recs.reduce((s, [, o]) => s + o.n, 0));
+  const weakRec = [...recs].sort((a, b) => a[1].pos / a[1].n - b[1].pos / b[1].n)[0];
+  if (weakRec && weakRec[1].pos / weakRec[1].n < recAvg) gen.push(`Opslaan op **${nm(weakRec[0], weakRec[1].name)}**: ${pc(weakRec[1].pos, weakRec[1].n)} positief op ${weakRec[1].n} recepties (ploeg ${Math.round(recAvg * 100)}%)${weakRec[1].err ? `, ${weakRec[1].err} receptiefouten` : ''}.`);
+  const so = sideOutByServe(tms).zones.filter(z => z.n >= 4);
+  if (so.length >= 2) { const w = so.reduce((a, b) => (b.won / b.n < a.won / a.n ? b : a)); gen.push(`Beste opslagzone: **${w.key}** (zij halen daar maar ${pc(w.won, w.n)} side-out).`); }
+  const am = attackByMoment(tms), mt = am.totals['Money-time'];
+  const lead = am.players.filter(p => p.by['Money-time'].n > 0).sort((a, b) => b.by['Money-time'].n - a.by['Money-time'].n)[0];
+  if (lead && mt >= 6) gen.push(`Money-time (20+): **${pc(lead.by['Money-time'].n, mt)} van de ballen naar #${lead.player} ${lead.name}**.`);
+  if (gen.length) out.push({ title: 'Algemeen', who: 'iedereen', points: gen });
+
+  // ---- spelverdeler: hun blok ----
+  const bs = blockStats(tms), setP: string[] = [];
+  const slotOf = (n: number) => { const t = topOf(slot.get(n) ?? new Map(), 1)[0]; return t ? t[0] : '?'; };
+  const blk = bs.blockers.map(b => ({ ...b, score: (b.pts * 2 + b.touch) / b.front }));
+  const bestB = [...blk].sort((a, b) => b.score - a.score)[0], weakB = [...blk].sort((a, b) => a.score - b.score)[0];
+  if (bestB) setP.push(`Sterkste blokker: **${nm(bestB.player, bestB.name)}** (${bestB.pts} blokpunten, ${bestB.touch} aanrakingen in ${bestB.front} rally's), meestal op **${slotOf(bestB.player)}**: daar niet naartoe spelen als het kan.`);
+  if (weakB && weakB !== bestB) setP.push(`Zwakste blokker: **${nm(weakB.player, weakB.name)}** (meestal op **${slotOf(weakB.player)}**): aanvallen tegenover hem/haar zoeken.`);
+  if (bs.fronts.length >= 2) { const w = bs.fronts[bs.fronts.length - 1]; setP.push(`Zwakste blokvoorlijn: **${w.names}** (tegenstanders scoren daar ${pc(w.oppKill, w.oppAtt)} kills).`); }
+  if (setP.length) out.push({ title: 'Voor de spelverdeler', who: 'spelverdeler', points: setP });
+
+  // ---- receptie ----
+  const recP: string[] = [];
+  for (const [n, o] of [...srv.entries()].filter(([, o]) => o.n >= 5).sort((a, b) => b[1].n - a[1].n).slice(0, 6)) {
+    const t = topOf(o.types, 1)[0], e = topOf(o.ends, 2), tot = [...o.ends.values()].reduce((a, b) => a + b, 0);
+    recP.push(`**${nm(n, o.name)}**: **${t?.[0] ?? '?'}**${e.length ? `, vooral naar **${e.map(([z, v]) => `${z} (${pc(v, tot)})`).join(' en ')}**` : ''}; ${o.ace} aces, ${o.err} fouten op ${o.n}.`);
+  }
+  if (recP.length) out.push({ title: 'Voor de receptie', who: 'receptie-hoeken en libero', points: recP });
+
+  // ---- middens ----
+  const midP: string[] = [];
+  const mids = [...atk.entries()].filter(([, o]) => o.n >= 5 && (o.zones.get('midden') ?? 0) / o.n >= 0.5).sort((a, b) => b[1].n - a[1].n);
+  for (const [n, o] of mids.slice(0, 3)) {
+    const t = topOf(o.types, 2), e = topOf(o.ends, 2), tot = [...o.ends.values()].reduce((a, b) => a + b, 0);
+    midP.push(`Midden **${nm(n, o.name)}**: ${o.n} aanvallen, kill ${pc(o.kills, o.n)}; ${t.map(([k, v]) => `${k} ${pc(v, o.n)}`).join(', ')}${e.length ? `; slaat vooral naar **${e.map(([z, v]) => `${z} (${pc(v, tot)})`).join(' en ')}**` : ''}.`);
+  }
+  const sp = setterByPass(tms);
+  for (const r of sp.rotations.filter(r => r.n >= 4)) {
+    const z = topOf(new Map([...r.zones].filter(([k]) => k !== '?')), 1)[0], t = topOf(r.types, 1)[0], p = topOf(r.players, 1)[0];
+    midP.push(`**S${r.rot}**: ${z ? `${z[0]} ${pc(z[1], r.n)}` : ''}${t ? `, ${t[0]} ${pc(t[1], r.n)}` : ''}${p ? `, vooral **${p[0]}**` : ''}.`);
+  }
+  if (midP.length) out.push({ title: 'Voor de middens', who: 'middenblokkers (wat komt er per rotatie na receptie)', points: midP });
+
+  // ---- opposite: blok op hun pos 4 + hun opposite ----
+  const oppP: string[] = [];
+  const outs = [...atk.entries()].filter(([, o]) => o.n >= 6 && mainZone(o) === 'pos 4').sort((a, b) => b[1].n - a[1].n).slice(0, 3);
+  for (const [n, o] of outs) { const d = topOf(o.dirs, 1)[0], dt = [...o.dirs.values()].reduce((a, b) => a + b, 0); oppP.push(`Hun pos 4 **${nm(n, o.name)}**: ${o.n} aanvallen, kill ${pc(o.kills, o.n)}${d ? `, slaat **${d[0]} (${pc(d[1], dt)})**` : ''}.`); }
+  if (oppP.length) out.push({ title: 'Voor de opposite', who: 'opposite (blokt hun pos 4)', points: oppP });
+
+  // ---- receptie-hoeken als blokkers op pos 4: hun opposite ----
+  const hP: string[] = [];
+  const opps = [...atk.entries()].filter(([, o]) => o.n >= 6 && ['pos 2', 'pos 1'].includes(mainZone(o) ?? '')).sort((a, b) => b[1].n - a[1].n).slice(0, 2);
+  for (const [n, o] of opps) { const d = topOf(o.dirs, 1)[0], dt = [...o.dirs.values()].reduce((a, b) => a + b, 0); hP.push(`Hun opposite **${nm(n, o.name)}** (${mainZone(o)}): ${o.n} aanvallen, kill ${pc(o.kills, o.n)}${d ? `, slaat **${d[0]} (${pc(d[1], dt)})**` : ''}.`); }
+  if (hP.length) out.push({ title: 'Voor de hoeken (blok op pos 4)', who: 'receptie-hoeken', points: hP });
+
+  // ---- aanvallers: waar scoren tegen hen ----
+  const aP: string[] = [];
+  const ends = [...vsEnd.entries()].filter(([, o]) => o.n >= 5);
+  const totEnd = ends.reduce((s, [, o]) => s + o.n, 0), totK = ends.reduce((s, [, o]) => s + o.k, 0);
+  const holes = [...ends].sort((a, b) => b[1].k / b[1].n - a[1].k / a[1].n).slice(0, 2).filter(([, o]) => o.k / o.n > totK / Math.max(1, totEnd));
+  if (holes.length) aP.push(`Hun verdediging lekt in **${holes.map(([z, o]) => `zone ${z} (${pc(o.k, o.n)} kills)`).join(' en ')}** (gemiddeld ${pc(totK, totEnd)}).`);
+  const front = ends.filter(([z]) => [2, 3, 4].includes(z)), fN = front.reduce((s, [, o]) => s + o.n, 0), fK = front.reduce((s, [, o]) => s + o.k, 0);
+  if (fN >= 5) aP.push(`Korte ballen/dropballen (zone 2-3-4): **${pc(fK, fN)} kills** op ${fN}${fK / fN > totK / Math.max(1, totEnd) ? ': loont!' : ': ze dekken die goed af.'}`);
+  if (weakB) aP.push(`Aanvallen tegenover **${nm(weakB.player, weakB.name)}** (zwakste blokker).`);
+  if (aP.length) out.push({ title: 'Voor de aanvallers', who: 'alle aanvallers', points: aP });
+
+  // ---- rotaties ----
+  const rP: string[] = [];
+  const rp = rotationPoints(tms).filter(r => r.n >= 8);
+  if (rp.length >= 3) {
+    const best = rp.reduce((a, b) => (b.won / b.n > a.won / a.n ? b : a)), worst = rp.reduce((a, b) => (b.won / b.n < a.won / a.n ? b : a));
+    rP.push(`Sterkste rotatie: **S${best.rot}** (${pc(best.won, best.n)} punten); zwakste: **S${worst.rot}** (${pc(worst.won, worst.n)}).`);
+  }
+  const rs = rotationRallyStats(tms).filter(r => r.soN >= 5);
+  if (rs.length >= 3) { const w = rs.reduce((a, b) => (b.so / b.soN < a.so / a.soN ? b : a)); rP.push(`Zwakste side-out: **S${w.rot}** (${pc(w.so, w.soN)}): daar opslagdruk zetten.`); }
+  const rb = rotationRallyStats(tms).filter(r => r.bpN >= 5);
+  if (rb.length >= 3) { const b = rb.reduce((a, c) => (c.bp / c.bpN > a.bp / a.bpN ? c : a)); rP.push(`Gevaarlijkste opslagrotatie: **S${b.rot}** (${pc(b.bp, b.bpN)} breaks): receptie extra scherp.`); }
+  if (rP.length) out.push({ title: 'Rotaties', who: 'coach en iedereen', points: rP });
+  return out;
+}

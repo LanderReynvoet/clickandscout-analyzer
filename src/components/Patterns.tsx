@@ -21,7 +21,7 @@ const B = ({ children }: { children: ReactNode }) => <strong>{children}</strong>
 const GROUPS = [
   { g: 'pos 4', zones: ['pos 4'], c: 'var(--s1)' }, { g: 'midden', zones: ['midden'], c: 'var(--s2)' },
   { g: 'pos 2', zones: ['pos 2'], c: 'var(--s3)' }, { g: 'pos 1', zones: ['pos 1'], c: 'var(--s4)' },
-  { g: 'pos 6 (pipe)', zones: ['pos 6 (pipe)'], c: 'var(--s5)' }, { g: 'pos 5', zones: ['pos 5'], c: 'var(--s6)' },
+  { g: 'pos 6 (pipe)', zones: ['pos 6 (pipe)'], c: 'var(--s5)' },
 ];
 const ZLAYOUT = [4, 3, 2, 5, 6, 1];
 

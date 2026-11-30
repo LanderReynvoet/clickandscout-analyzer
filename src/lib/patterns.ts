@@ -23,7 +23,7 @@ export const hasActs = (tms: TeamMatch[]) => tms.some(tm => ralliesOf(tm)?.ralli
 
 const pName = (n: number | null, names: Record<number, string>) => (n == null ? 'onbekend' : `#${n} ${names[n] ?? ''}`.trim());
 export function zoneLabel(z: number | null | undefined): string {
-  switch (z) { case 4: return 'pos 4'; case 3: return 'midden'; case 2: return 'pos 2'; case 8: case 6: return 'pos 6 (pipe)'; case 1: case 9: return 'pos 1'; case 5: case 7: return 'pos 5'; default: return '?'; }
+  switch (z) { case 4: return 'pos 4'; case 3: return 'midden'; case 2: return 'pos 2'; case 8: case 6: case 5: case 7: return 'pos 6 (pipe)'; case 1: case 9: return 'pos 1'; default: return '?'; }
 }
 const TYPE: Record<string, string> = { H: 'hoge bal', M: 'halfhoog', Q: 'quick', T: 'gespannen', U: 'super', N: 'snel/slide', O: 'overig' };
 export const typeLabel = (t?: string) => TYPE[t ?? ''] ?? 'onbekend';
@@ -71,7 +71,7 @@ export function setterByPass(tms: TeamMatch[]) {
 }
 
 /** DataVolley gebruikt 9 zones (7–9 = midden van het veld); wij tonen de gewone 6 volleybalzones. */
-const STD_ZONE: Record<number, number> = { 7: 5, 8: 6, 9: 1 };
+export const STD_ZONE: Record<number, number> = { 7: 5, 8: 6, 9: 1 };
 // 3: opslag van de tegenstander → onze side-out
 export interface SoRow { key: string; n: number; won: number; pos: number; rec: number }
 export function sideOutByServe(tms: TeamMatch[]) {

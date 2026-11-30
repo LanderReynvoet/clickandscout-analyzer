@@ -235,3 +235,17 @@ td.bad, span.bad { color: var(--critical); font-weight: 600; }
 .bigpair > div { background: var(--surface-2); border-radius: 8px; padding: 10px; text-align: center; }
 .bigpair strong { display: block; font-size: 1.5rem; }
 @media (max-width: 600px) { .stack-row { grid-template-columns: 80px 1fr 52px; } }
+
+/* korte scouting */
+.sgrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 12px; }
+.sblock h3 { margin: 0; }
+.sblock ul { margin: 8px 0 0; padding-left: 18px; }
+.sblock li { margin: 4px 0; line-height: 1.4; }
+@media print {
+  .short-scout { font-size: 10.5pt; color: #111; }
+  .short-scout .card { background: #fff !important; color: #111; }
+  .short-scout .muted { color: #555 !important; }
+  .short-scout .card { padding: 6px 0; margin: 0; }
+  .sgrid { grid-template-columns: 1fr 1fr; gap: 6px 18px; }
+  .sblock { border-top: 2px solid #b58236 !important; }
+}

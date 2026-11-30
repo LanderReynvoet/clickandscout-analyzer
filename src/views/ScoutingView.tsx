@@ -6,6 +6,7 @@ import { Insights, Seg, Tile } from '../components/ui.tsx';
 import { gamePlan } from '../lib/scouting.ts';
 import { Tendencies } from '../components/Tendencies.tsx';
 import { Patterns } from '../components/Patterns.tsx';
+import { ShortScout } from '../components/ShortScout.tsx';
 import { SegmentBars } from '../components/Gauges.tsx';
 import { segmentTotals } from '../lib/focus.ts';
 import { Directions } from '../components/Directions.tsx';
@@ -27,12 +28,14 @@ export function ScoutingView({ ctx, teamId }: { ctx: AppCtx; teamId?: string }) 
   // standaard één matchtype: A-ploeg en reserven zijn verschillende ploegen
   const defLabel = ctx.label || labels.find(l => /hoofd/i.test(l)) || labels[0] || '';
   const [labelSel, setLabelSel] = useState<string | null>(null);
+  const [short, setShort] = useState(false);
   const label = labelSel ?? defLabel;
   const tms = useMemo(() => allTms.filter(t => !label || t.label === label), [allTms, label]);
   const plan = useMemo(() => gamePlan(tms), [tms]);
   const ps = useMemo(() => playerSeasons(tms).filter(p => p.matchesPlayed > 0), [tms]);
   const insights = useMemo(() => seasonInsights(tms), [tms]);
   if (!team) return <div className="card empty">Geen tegenstanders in de data.</div>;
+  if (short) return <ShortScout tms={tms} team={team.name} label={label} onBack={() => setShort(false)} />;
 
   const ks = tms.map(teamKpis).filter(Boolean) as NonNullable<ReturnType<typeof teamKpis>>[];
   const sum = (f: (k: typeof ks[number]) => number) => ks.reduce((a, k) => a + f(k), 0);
@@ -58,7 +61,7 @@ export function ScoutingView({ ctx, teamId }: { ctx: AppCtx; teamId?: string }) 
             </select>
             <span className="muted small">{tms.length} match(en): {tms.map(t => `${dateFmt(t.date)} ${t.label}`).join(', ')}</span>
           </div>
-          <button className="no-print" onClick={() => window.print()}>Afdrukken / PDF</button>
+          <span className="row no-print"><button onClick={() => setShort(true)}>Korte scouting (afdrukbaar)</button><button onClick={() => window.print()}>Afdrukken / PDF</button></span>
         </div>
         <div className="row spread" style={{ marginTop: 12 }}>
           <h2 style={{ margin: 0 }}>Scoutingrapport · {team.name}{label ? ` · ${label}` : ''}</h2>
