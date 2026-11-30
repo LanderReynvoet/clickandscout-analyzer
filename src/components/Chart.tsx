@@ -18,7 +18,8 @@ function useScheme() {
     const mq = window.matchMedia('(prefers-color-scheme: dark)');
     const f = () => setS(x => x + 1);
     mq.addEventListener('change', f);
-    return () => mq.removeEventListener('change', f);
+    const mo = new MutationObserver(f); mo.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+    return () => { mq.removeEventListener('change', f); mo.disconnect(); };
   }, []);
   return s;
 }

@@ -40,6 +40,13 @@ export default function App() {
   const [{ tab, id }, setRoute] = useState(readHash);
   const [ownSel, setOwnSel] = useState<string | null>(getOwnTeam());
   const [label, setLabel] = useState('');
+  const [theme, setTheme] = useState<'auto' | 'light' | 'dark'>(() => { try { return (localStorage.getItem('theme') as 'light' | 'dark') || 'auto'; } catch { return 'auto'; } });
+  useEffect(() => {
+    if (theme === 'auto') delete document.documentElement.dataset.theme; else document.documentElement.dataset.theme = theme;
+    try { if (theme === 'auto') localStorage.removeItem('theme'); else localStorage.setItem('theme', theme); } catch { /* geen opslag */ }
+  }, [theme]);
+  const nextTheme = () => setTheme(t => (t === 'auto' ? (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'light' : 'dark') : t === 'dark' ? 'light' : 'dark'));
+  const isDark = theme === 'dark' || (theme === 'auto' && typeof window !== 'undefined' && window.matchMedia('(prefers-color-scheme: dark)').matches);
 
   useEffect(() => { loadMatches().then(m => { setMatches(m); setLoaded(true); if (!m.length) setRoute({ tab: 'import' }); }); }, []);
   useEffect(() => { const f = () => setRoute(readHash()); window.addEventListener('hashchange', f); return () => window.removeEventListener('hashchange', f); }, []);
@@ -69,8 +76,8 @@ export default function App() {
         <nav className="tabs" aria-label="Hoofdmenu">
           {TABS.map(t => <button key={t.id} className={tab === t.id ? 'active' : ''} onClick={() => go(t.id)}>{t.label}</button>)}
         </nav>
-        {teams.length > 0 && (
-          <div className="header-filters">
+        <div className="header-filters">
+        {teams.length > 0 && (<>
             <label>Eigen ploeg{' '}
               <select value={own ?? ''} onChange={e => { setOwnSel(e.target.value); setOwnTeam(e.target.value); }}>
                 {teams.map(t => <option key={t.key} value={t.key}>{t.name}</option>)}
@@ -84,8 +91,9 @@ export default function App() {
                 </select>
               </label>
             )}
-          </div>
-        )}
+        </>)}
+          <button className="theme-toggle no-print" onClick={nextTheme} aria-label={isDark ? 'Lichte modus' : 'Donkere modus'} title={isDark ? 'Lichte modus' : 'Donkere modus'}>{isDark ? '☀︎ Licht' : '☾ Donker'}</button>
+        </div>
       </header>
       <main>
         {!loaded ? <p className="muted">Laden…</p> :

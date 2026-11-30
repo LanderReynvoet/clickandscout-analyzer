@@ -7,9 +7,9 @@ import { attackByMoment, blockStats, rotationPoints, rotationRallyStats } from '
 export type Zones = Record<number, number>;
 export type Visual =
   | { kind: 'servers'; items: { label: string; type: string; ends: Zones; ace: number; err: number; n: number; arrows: Arrow[] }[] }
-  | { kind: 'attackerCourts'; items: { label: string; n: number; kill: number; first: string; second: string; arrows: Arrow[] }[] }
+  | { kind: 'attackerCourts'; items: { label: string; n: number; kill: number; role: string; dirs: { cat: string; share: number; x1: number; y1: number; x2: number; y2: number; kill: number }[] }[] }
   | { kind: 'blockRot'; items: { rot: number; front: { label: string; tag: 'best' | 'weak' | null }[] }[] }
-  | { kind: 'recRot'; items: { rot: number; players: { label: string; n: number; pos: number; weak: boolean }[] }[] }
+  | { kind: 'recRot'; items: { rot: number; players: { label: string; n: number; pos: number; weak: boolean; zone: number | null }[] }[] }
   | { kind: 'attackers'; items: { label: string; n: number; kill: number; dirs: Record<string, number> }[] }
   | { kind: 'court'; title: string; values: Zones; counts: Zones; lowGood: boolean }
   | { kind: 'rotations'; items: { rot: number; v: number; n: number }[] }
@@ -17,6 +17,13 @@ export type Visual =
   | { kind: 'passZones'; items: { q: string; n: number; zones: Record<string, number>; player: string }[] }
   | { kind: 'block'; best?: { label: string; slot: string }; weak?: { label: string; slot: string } };
 const arrowOfAct = (a: RallyAct): Arrow | null => (a.x == null || a.y == null ? null : { x1: a.sx ?? a.x, y1: a.sy ?? a.y, x2: a.x, y2: a.y, outcome: a.e === '#' ? 'point' : a.e === '=' || a.e === '/' ? 'error' : 'continue' });
+/** richting uit de pijl zelf (aanvaller links; y = 0 is de kant van pos 4) */
+function geoDir(a: Arrow): string {
+  const dy = a.y2 - a.y1;
+  if (a.y1 < 0.4) return dy > 0.22 ? 'diagonaal' : 'lijn';
+  if (a.y1 > 0.6) return dy < -0.22 ? 'diagonaal' : 'lijn';
+  return dy < -0.22 ? 'naar pos 4-kant' : dy > 0.22 ? 'naar pos 2-kant' : 'rechtdoor';
+}
 export interface Block { title: string; who: string; points: string[]; visual?: Visual }
 const pc = (a: number, b: number) => `${b ? Math.round((100 * a) / b) : 0}%`;
 const std = (z: number | null | undefined) => (z == null ? null : STD_ZONE[z] ?? z);
@@ -32,12 +39,12 @@ function dir(start: number | null, end: number | null): string | null {
   return e === 6 || e === 3 ? 'midden' : left.includes(e) ? 'zone ' + e : 'zone ' + e;
 }
 
-interface PStat { arrows: Arrow[]; n: number; kills: number; errs: number; zones: Map<string, number>; types: Map<string, number>; dirs: Map<string, number>; ends: Map<string, number>; short: number; name: string }
+interface PStat { cats: Map<string, Arrow[]>; arrows: Arrow[]; n: number; kills: number; errs: number; zones: Map<string, number>; types: Map<string, number>; dirs: Map<string, number>; ends: Map<string, number>; short: number; name: string }
 
 export function shortScout(tms: TeamMatch[]): Block[] {
   const atk = new Map<number, PStat>(), rec = new Map<number, { n: number; pos: number; err: number; name: string }>();
   const srv = new Map<number, { n: number; ace: number; err: number; types: Map<string, number>; ends: Map<string, number>; name: string; arrows: Arrow[]; mt: Map<string, number>; mtN: number }>();
-  const recRot = new Map<number, Map<number, { n: number; pos: number }>>();
+  const recRot = new Map<number, Map<number, { n: number; pos: number; zones: Map<string, number> }>>();
   const pressure = new Map<string, number>(); let pressureN = 0;
   const frontRot = new Map<number, Map<string, number>>();
   const vsEnd = new Map<number, { n: number; k: number }>();
@@ -57,10 +64,12 @@ export function shortScout(tms: TeamMatch[]): Block[] {
       if (a.n == null) continue;
       const name = names[a.n] ?? '';
       if (a.k === 'A') {
-        const o = atk.get(a.n) ?? { arrows: [] as Arrow[], n: 0, kills: 0, errs: 0, zones: new Map(), types: new Map(), dirs: new Map(), ends: new Map(), short: 0, name };
+        const o = atk.get(a.n) ?? { cats: new Map(), arrows: [] as Arrow[], n: 0, kills: 0, errs: 0, zones: new Map(), types: new Map(), dirs: new Map(), ends: new Map(), short: 0, name };
         o.n++; if (a.e === '#') o.kills++; if (a.e === '=' || a.e === '/') o.errs++;
         inc(o.zones, zoneLabel(a.z)); inc(o.types, typeLabel(a.ty));
-        const d = dir(a.z, a.ze ?? null); if (d) inc(o.dirs, d);
+        const ar0 = arrowOfAct(a), g = ar0 && ar0.x1 < 0.5 && ar0.x2 > 0.5 ? geoDir(ar0) : null, d = g ?? dir(a.z, a.ze ?? null);
+        if (d) inc(o.dirs, d);
+        if (ar0 && g) { const l = o.cats.get(g) ?? []; l.push(ar0); o.cats.set(g, l); }
         const e = std(a.ze); if (e != null) { inc(o.ends, `zone ${e}`); if ([2, 3, 4].includes(e)) o.short++; }
         { const ar = arrowOfAct(a); if (ar) o.arrows.push(ar); }
         atk.set(a.n, o);
@@ -68,7 +77,7 @@ export function shortScout(tms: TeamMatch[]): Block[] {
       if (a.k === 'R') {
         const o = rec.get(a.n) ?? { n: 0, pos: 0, err: 0, name }; o.n++; if (a.e === '#' || a.e === '+') o.pos++; if (a.e === '=') o.err++; rec.set(a.n, o);
         const rot = me === 'home' ? r.homeRot : r.awayRot;
-        if (rot) { const m = recRot.get(rot) ?? new Map(), c = m.get(a.n) ?? { n: 0, pos: 0 }; c.n++; if (a.e === '#' || a.e === '+') c.pos++; m.set(a.n, c); recRot.set(rot, m); }
+        if (rot) { const m = recRot.get(rot) ?? new Map(), c = m.get(a.n) ?? { n: 0, pos: 0, zones: new Map<string, number>() }; c.n++; { const z = std(a.ze); if (z != null) inc(c.zones, String(z)); } if (a.e === '#' || a.e === '+') c.pos++; m.set(a.n, c); recRot.set(rot, m); }
       }
       if (a.k === 'S') {
         const o = srv.get(a.n) ?? { n: 0, ace: 0, err: 0, types: new Map(), ends: new Map(), name, arrows: [] as Arrow[], mt: new Map(), mtN: 0 };
@@ -99,10 +108,18 @@ export function shortScout(tms: TeamMatch[]): Block[] {
   const soAll = sideOutByServe(tms).zones;
   if (gen.length) out.push({ title: 'Algemeen', who: 'iedereen', points: gen, visual: soAll.length ? { kind: 'court', title: 'Hun side-out per opslagzone', values: Object.fromEntries(soAll.map(z => [Number(z.key.replace('zone ', '')), z.won / z.n])), counts: Object.fromEntries(soAll.map(z => [Number(z.key.replace('zone ', '')), z.n])), lowGood: true } : undefined });
 
-  const dirLabel = (o: PStat, i: number) => { const d = topOf(o.dirs, 2)[i], tot = [...o.dirs.values()].reduce((a, b) => a + b, 0); return d ? `${d[0]} ${pc(d[1], tot)}` : '–'; };
-  const ap = [...atk.entries()].filter(([, o]) => o.n >= 6 && o.arrows.length >= 3).sort((a, b) => b[1].n - a[1].n).slice(0, 8)
-    .map(([n, o]) => ({ label: nm(n, o.name), n: o.n, kill: o.kills / o.n, first: dirLabel(o, 0), second: dirLabel(o, 1), arrows: o.arrows }));
-  if (ap.length) out.push({ title: 'Aanvalsrichting per speler', who: 'blok en verdediging: 1e en 2e voorkeur', points: [], visual: { kind: 'attackerCourts', items: ap } });
+  const ROLE_ORDER = ['pos 4', 'midden', 'pos 2', 'pos 1', 'pos 6 (pipe)', ''];
+  const avg = (xs: number[]) => xs.reduce((a, b) => a + b, 0) / xs.length;
+  const ap = [...atk.entries()].filter(([, o]) => o.n >= 4 && o.arrows.length >= 3).sort((a, b) => b[1].n - a[1].n).slice(0, 12)
+    .map(([n, o]) => {
+      const tot = [...o.cats.values()].reduce((s2, l) => s2 + l.length, 0) || 1;
+      const dirs = [...o.cats.entries()].sort((a, b) => b[1].length - a[1].length).slice(0, 2).map(([cat, l]) => ({
+        cat, share: l.length / tot, kill: l.filter(a => a.outcome === 'point').length / l.length,
+        x1: avg(l.map(a => a.x1)), y1: avg(l.map(a => a.y1)), x2: avg(l.map(a => a.x2)), y2: avg(l.map(a => a.y2)),
+      }));
+      return { label: nm(n, o.name), n: o.n, kill: o.kills / o.n, role: mainZone(o) ?? '', dirs };
+    }).sort((a, b) => ROLE_ORDER.indexOf(a.role) - ROLE_ORDER.indexOf(b.role) || b.n - a.n);
+  if (ap.length) out.push({ title: 'Aanvalsrichting per speler', who: 'blok en verdediging: dominante richting (dik) en backup (stippellijn)', points: [], visual: { kind: 'attackerCourts', items: ap } });
   if (pressureN >= 4) { const t = topOf(pressure, 2); out[0]?.points.push(`Onder druk (na 3 punten tegen): ${t.map(([k, v], i) => (i ? `${k} ${pc(v, pressureN)}` : `**${k} ${pc(v, pressureN)}**`)).join(', ')} van de eerste ballen.`); }
 
   // ---- spelverdeler: hun blok ----
@@ -137,7 +154,7 @@ export function shortScout(tms: TeamMatch[]): Block[] {
   const rr = [1, 6, 5, 4, 3, 2].filter(x => recRot.has(x)).map(rot => {
     const ps = [...recRot.get(rot)!].filter(([, c]) => c.n >= 2).sort((a, b) => b[1].n - a[1].n).slice(0, 3);
     const weak = ps.filter(([, c]) => c.n >= 3).sort((a, b) => a[1].pos / a[1].n - b[1].pos / b[1].n)[0]?.[0];
-    return { rot, players: ps.map(([n, c]) => ({ label: nm(n, rec.get(n)?.name ?? ''), n: c.n, pos: c.pos / c.n, weak: n === weak })) };
+    return { rot, players: ps.map(([n, c]) => ({ label: nm(n, rec.get(n)?.name ?? ''), n: c.n, pos: c.pos / c.n, weak: n === weak, zone: topOf(c.zones, 1)[0] ? Number(topOf(c.zones, 1)[0][0]) : null })) };
   }).filter(x => x.players.length);
   if (rr.length) out.push({ title: 'Op wie serveren per rotatie', who: 'serveerders: wie ontvangt in elke rotatie (rood = zwakste ontvanger)', points: [], visual: { kind: 'recRot', items: rr } });
 

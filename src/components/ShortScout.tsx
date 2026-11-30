@@ -77,11 +77,11 @@ function Vis({ v }: { v: Visual }) {
     case 'attackerCourts': return (
       <div className="vgrid wide">{v.items.map(a => (
         <div key={a.label} className="vitem">
-          <div className="vhead"><strong>{a.label}</strong><span className="small">kill <strong>{pct(a.kill)}</strong></span></div>
-          <Court compact arrows={a.arrows} title={`Aanvallen van ${a.label}`} />
-          <div className="small">1e: <strong>{a.first}</strong> · 2e: {a.second} <span className="muted">({a.n})</span></div>
+          <div className="vhead"><strong>{a.label}</strong><span className="small muted">{a.role}</span><span className="small">kill <strong>{pct(a.kill)}</strong></span></div>
+          <DirCourt dirs={a.dirs} />
+          <div className="small">{a.dirs[0] && <>1e: <strong>{a.dirs[0].cat} {pct(a.dirs[0].share)}</strong></>}{a.dirs[1] && <> · 2e: {a.dirs[1].cat} {pct(a.dirs[1].share)}</>} <span className="muted">({a.n})</span></div>
         </div>
-      ))}<div className="small muted" style={{ gridColumn: '1 / -1' }}>Aanvaller links, net in het midden. Groen = punt, rood = fout, grijs = in spel.</div></div>
+      ))}<div className="small muted" style={{ gridColumn: '1 / -1' }}>Aanvaller links, net in het midden. Dikke pijl = dominante richting, stippellijn = backup (gemiddelde van die aanvallen).</div></div>
     );
     case 'blockRot': return (
       <div>{v.items.map(r => (
@@ -92,12 +92,12 @@ function Vis({ v }: { v: Visual }) {
       ))}<div className="small muted">Rood = sterkste blokker (vermijden), groen = zwakste (daar aanvallen). Meest voorkomende voorlijn per rotatie.</div></div>
     );
     case 'recRot': return (
-      <div>{v.items.map(r => (
-        <div key={r.rot} className="brot">
-          <strong>S{r.rot}</strong>
-          {r.players.map(p => <span key={p.label} className={p.weak ? 'best' : ''}>{p.label} <span className="small">{pct(p.pos)} ({p.n})</span></span>)}
+      <div className="vgrid">{v.items.map(r => (
+        <div key={r.rot} className="vitem">
+          <div className="vhead"><strong>S{r.rot}</strong></div>
+          <RecCourt players={r.players} />
         </div>
-      ))}<div className="small muted">Ontvangers per rotatie met % positieve receptie. Rood = hier op serveren.</div></div>
+      ))}<div className="small muted" style={{ gridColumn: '1 / -1' }}>Hun veld, net bovenaan. Elke ontvanger staat in de zone waar hij/zij meestal ontvangt, met % positieve receptie. Rood = zwakste ontvanger: daar op serveren.</div></div>
     );
     case 'attackers': return (
       <div>{v.items.map(a => { const tot = Object.values(a.dirs).reduce((x, y) => x + y, 0) || 1; return (
@@ -144,4 +144,37 @@ function Vis({ v }: { v: Visual }) {
       ))}<div className="netline">net · hun voorlijn</div></div>;
     }
   }
+}
+
+const CW = 200, CH = 100;
+function DirCourt({ dirs }: { dirs: { cat: string; share: number; x1: number; y1: number; x2: number; y2: number }[] }) {
+  const X = (x: number) => Math.max(0, Math.min(1, x)) * CW, Y = (y: number) => Math.max(0, Math.min(1, y)) * CH;
+  return (
+    <svg viewBox={`-8 -8 ${CW + 16} ${CH + 16}`} className="dircourt" role="img" aria-label={dirs.map(d => `${d.cat} ${pct(d.share)}`).join(', ')}>
+      <defs>{['a', 'b'].map((k, i) => <marker key={k} id={`dm-${k}`} viewBox="0 0 10 10" refX="7" refY="5" markerWidth="4" markerHeight="4" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill={i ? 'var(--s2)' : 'var(--s1)'} /></marker>)}</defs>
+      <rect x={0} y={0} width={CW} height={CH} fill="var(--court)" stroke="var(--court-line)" />
+      <line x1={CW / 3} y1={0} x2={CW / 3} y2={CH} stroke="var(--court-line)" strokeWidth={0.6} />
+      <line x1={(2 * CW) / 3} y1={0} x2={(2 * CW) / 3} y2={CH} stroke="var(--court-line)" strokeWidth={0.6} />
+      <line x1={CW / 2} y1={-5} x2={CW / 2} y2={CH + 5} stroke="var(--net)" strokeWidth={2} />
+      {[...dirs].reverse().map((d, ri) => { const i = dirs.length - 1 - ri; return (
+        <g key={d.cat}>
+          <line x1={X(d.x1)} y1={Y(d.y1)} x2={X(d.x2)} y2={Y(d.y2)} stroke={i ? 'var(--s2)' : 'var(--s1)'} strokeWidth={i ? 3 : 5} strokeDasharray={i ? '6 4' : undefined} markerEnd={`url(#dm-${i ? 'b' : 'a'})`} strokeLinecap="round" />
+          <text x={X(d.x2)} y={Y(d.y2) + (d.y2 > 0.85 ? -8 : 14)} textAnchor="middle" fontSize={11} fontWeight={i ? 400 : 700} fill="var(--ink-2)">{pct(d.share)}</text>
+        </g>
+      ); })}
+    </svg>
+  );
+}
+function RecCourt({ players }: { players: { label: string; n: number; pos: number; weak: boolean; zone: number | null }[] }) {
+  const byZone = new Map<number, typeof players>();
+  const free = [5, 6, 1, 4, 3, 2];
+  for (const p of players) { let z = p.zone ?? free.find(f => !byZone.has(f)) ?? 6; if (byZone.has(z)) z = free.find(f => !byZone.has(f)) ?? z; byZone.set(z, [...(byZone.get(z) ?? []), p]); }
+  return (
+    <div className="mcourt">
+      <div className="net" />
+      {LAYOUT.map(z => { const ps = byZone.get(z) ?? []; const weak = ps.some(p => p.weak);
+        return <div key={z} style={{ background: weak ? mix('var(--critical)', 35) : ps.length ? 'var(--surface-2)' : undefined }}><span className="zn">{z}</span>
+          {ps.map(p => <span key={p.label} className="rc"><strong>{p.label.split(' ')[0]}</strong> {pct(p.pos)}</span>)}</div>; })}
+    </div>
+  );
 }
