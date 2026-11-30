@@ -161,12 +161,12 @@ export interface Rally {
   skill: string | null;
   /** aantal balcontacten in de rally */
   contacts: number;
-  /** aanvallen en blokacties in de rally (t: ploeg, n: speler, z: startzone) */
+  /** alle balcontacten in de rally (t: ploeg, n: speler, k: vaardigheid, ty: type, z/ze: start-/eindzone, c: aanvalscode, x/y: eindpunt aanval/opslag) */
   acts?: RallyAct[];
   /** voorste lijn (posities 4, 3, 2) bij de start van de rally */
   front?: { home: (number | null)[]; away: (number | null)[] };
 }
-export interface RallyAct { t: 'home' | 'away'; n: number | null; k: 'A' | 'B'; e: Sym; z: number | null }
+export interface RallyAct { t: 'home' | 'away'; n: number | null; k: string; e: Sym; z: number | null; ty?: string; ze?: number | null; c?: string | null; x?: number; y?: number }
 export interface Timeout { set: number; team: 'home' | 'away'; home: number; away: number }
 export interface RalliesData extends ParsedReportBase { type: 'rallies'; rallies: Rally[]; timeouts: Timeout[]; names?: { home: Record<number, string>; away: Record<number, string> } }
 

@@ -43,6 +43,8 @@ Dat is de meest complete bron: elke balcontact zit erin. De app leidt er dezelfd
 beeldherkenning, en daarnaast het **puntverloop** rally per rally: stand, serveerder, rotatie, tijdstip, hoe het punt
 viel. Daarmee worden side-out en break exact (ook per rotatie) en komen reeksen en tijd tussen punten beschikbaar.
 
+Uit de balcontacten volgen ook diepere patronen (tabbladen Tegenstander en Focuspunten): spelverdeling volgens receptiekwaliteit en per rotatie, side-out volgens zone en type van de opslag, wat er gebeurt na een time-out, transitie na verdediging of vrije bal, reactie op fouten, verloop per fase van de set, winst volgens rallylengte, receptie per speler en rotatie, en waar de aanvallen landen.
+
 Staan voor dezelfde match zowel PDF's als een `.dvw` in de app, dan krijgt de `.dvw` voorrang. Matchtype (hoofd/reserven)
 wordt afgeleid uit de bestandsnaam (`HOOFD`/`RES`) of overgenomen van de PDF's van dezelfde match.
 

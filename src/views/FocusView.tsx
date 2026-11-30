@@ -1,3 +1,4 @@
+import { Patterns } from '../components/Patterns.tsx';
 import { useMemo } from 'react';
 import type { AppCtx } from '../App.tsx';
 import { teamMatches, allTeams, pctFmt, dateFmt, playerSeasons, arrowsOf, skillEff } from '../lib/analysis.ts';
@@ -116,6 +117,7 @@ export function FocusView({ ctx }: { ctx: AppCtx }) {
         </table></div>
         <p className="small muted">Matchen met een .dvw-bestand worden exact geteld uit het puntverloop. Anders benaderd uit het Match Report: side-outs = gewonnen punten − break points (BP zoals Click&amp;Scout ze telt), gedeeld door het aantal opslagen van de tegenstander.</p>
       </section>
+      <Patterns tms={tms} own />
     </>
   );
 }

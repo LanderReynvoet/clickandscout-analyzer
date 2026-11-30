@@ -5,6 +5,7 @@ import { seasonInsights } from '../lib/insights.ts';
 import { Insights, Seg, Tile } from '../components/ui.tsx';
 import { gamePlan } from '../lib/scouting.ts';
 import { Tendencies } from '../components/Tendencies.tsx';
+import { Patterns } from '../components/Patterns.tsx';
 import { SegmentBars } from '../components/Gauges.tsx';
 import { segmentTotals } from '../lib/focus.ts';
 import { Directions } from '../components/Directions.tsx';
@@ -84,6 +85,7 @@ export function ScoutingView({ ctx, teamId }: { ctx: AppCtx; teamId?: string }) 
       )}
 
       <Tendencies tms={tms} />
+      <Patterns tms={tms} />
 
       <section className="grid grid-2">
         <div className="card"><h3>Vaststellingen</h3><Insights items={insights} max={3} /></div>

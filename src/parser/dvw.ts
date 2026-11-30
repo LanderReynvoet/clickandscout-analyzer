@@ -10,7 +10,7 @@ import { SYMBOLS } from '../model/types.ts';
 import type {
   Arrow, AttackPhase, AttackStatsData, Check, DirectionPanel, DirectionsData, DistributionData, DistributionZone,
   GeneralStatsData, LineupCell, MatchHeader, MatchReportData, MRLine, MRPlayer, MRSetRow, MRTeam, ParsedReport,
-  PerSet, PlayerAttackPhases, PlayerSkills, RalliesData, Rally, ReceptionData, ReceptionLane, ReceptionZone,
+  PerSet, PlayerAttackPhases, PlayerSkills, RalliesData, Rally, RallyAct, ReceptionData, ReceptionLane, ReceptionZone,
   SkillLine, Sym, Timeout,
 } from '../model/types.ts';
 
@@ -23,7 +23,7 @@ interface Action {
   start: number | null; end: number | null; sub: string | null;
   c1: number | null; c3: number | null;
   time: string | null; set: number; homeRot: number | null; awayRot: number | null; video: number | null;
-  rally: number;
+  rally: number; combo: string | null;
 }
 
 /** Tekst van een .dvw: UTF-8 als dat geldig is, anders Windows-1252 (oudere DataVolley-bestanden). */
@@ -136,6 +136,7 @@ export function parseDvw(text: string, fileName?: string): ParsedReport[] {
   let rallyIdx = 0, rallyStart: string | null = null, rallyVideo: number | null = null, home = 0, away = 0, lastSet = 1;
   let cur: Action[] = [];
   let curFront: Rally['front'];
+  const fieldsOf = new Map<Action, string[]>();
   let firstTime: string | null = null;
   for (const line of sec.get('SCOUT') ?? []) {
     const f = line.split(';');
@@ -167,7 +168,11 @@ export function parseDvw(text: string, fileName?: string): ParsedReport[] {
         start: rallyStart ?? time, end: time, video: rallyVideo ?? int(f[12]),
         how, player: last?.number ?? null, playerTeam: last?.side ?? null, skill: last?.skill ?? null,
         contacts: skills.length,
-        acts: skills.filter(a => a.skill === 'A' || a.skill === 'B').map(a => ({ t: a.side, n: a.number, k: a.skill as 'A' | 'B', e: a.ev, z: a.start })),
+        acts: skills.map(a => {
+          const o: RallyAct = { t: a.side, n: a.number, k: a.skill, e: a.ev, z: a.start, ty: a.type, ze: a.end, c: a.combo };
+          if (a.skill === 'A' || a.skill === 'S') { const ar = arrowOf(a, fieldsOf.get(a) ?? [], a.skill === 'S'); if (ar) { o.x = Math.round(ar.x2 * 1000) / 1000; o.y = Math.round(ar.y2 * 1000) / 1000; } }
+          return o;
+        }),
         front: curFront,
       });
       rallyIdx++; cur = []; curFront = undefined; rallyStart = null; rallyVideo = null;
@@ -182,8 +187,9 @@ export function parseDvw(text: string, fileName?: string): ParsedReport[] {
     const a: Action = {
       side: sideOf(m[1]), number: m[2] === '$$' ? null : Number(m[2]), skill: m[3], type: m[4] ?? '~', ev,
       start: int(m[8]), end: int(m[9]), sub: m[10] && /[A-D]/.test(m[10]) ? m[10] : null,
-      c1: null, c3: null, time, set, homeRot: int(f[9]), awayRot: int(f[10]), video: int(f[12]), rally: rallyIdx,
+      c1: null, c3: null, time, set, homeRot: int(f[9]), awayRot: int(f[10]), video: int(f[12]), rally: rallyIdx, combo: m[6] && m[6] !== '~~' && /\w/.test(m[6]) ? m[6] : null,
     };
+    fieldsOf.set(a, f);
     if (!rallyStart) {
       rallyStart = time; rallyVideo = a.video;
       const pos = (i: number) => int(f[i]);
