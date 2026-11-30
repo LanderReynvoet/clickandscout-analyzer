@@ -20,9 +20,10 @@ const B = ({ children }: { children: ReactNode }) => <strong>{children}</strong>
 
 const GROUPS = [
   { g: 'pos 4', zones: ['pos 4'], c: 'var(--s1)' }, { g: 'midden', zones: ['midden'], c: 'var(--s2)' },
-  { g: 'pos 2', zones: ['pos 2'], c: 'var(--s3)' }, { g: 'achterlijn', zones: ['pipe', 'achter rechts', 'achter links'], c: 'var(--s4)' },
+  { g: 'pos 2', zones: ['pos 2'], c: 'var(--s3)' }, { g: 'pos 1', zones: ['pos 1'], c: 'var(--s4)' },
+  { g: 'pos 6 (pipe)', zones: ['pos 6 (pipe)'], c: 'var(--s5)' }, { g: 'pos 5', zones: ['pos 5'], c: 'var(--s6)' },
 ];
-const ZLAYOUT = [4, 3, 2, 7, 8, 9, 5, 6, 1];
+const ZLAYOUT = [4, 3, 2, 5, 6, 1];
 
 export function Patterns({ tms, own = false }: { tms: TeamMatch[]; own?: boolean }) {
   const ok = useMemo(() => hasActs(tms), [tms]);
@@ -114,7 +115,7 @@ export function Patterns({ tms, own = false }: { tms: TeamMatch[]; own?: boolean
             <thead><tr><th className="l">Opslagtype</th><th>Side-out</th><th>Receptie positief</th></tr></thead>
             <tbody>{so.types.filter(t => t.n >= 3).map(t => <tr key={t.key}><td className="l">{t.key}</td><td><Pb v={r0(t.won, t.n)} n={t.n} good={0.6} bad={0.45} /></td><td><Pb v={r0(t.pos, t.rec)} /></td></tr>)}</tbody>
           </table></div>}
-          <p className="small muted">Veld van de ontvangende ploeg, net bovenaan. Rood = duidelijk minder side-out dan gemiddeld, groen = meer. Opslagfouten niet meegeteld.</p>
+          <p className="small muted">Veld van de ontvangende ploeg, net bovenaan: 4-3-2 vooraan, 5-6-1 achteraan. Rood = duidelijk minder side-out dan gemiddeld, groen = meer. Opslagfouten niet meegeteld.</p>
         </div>
         <div className="card">
           <h3>Na een time-out</h3>

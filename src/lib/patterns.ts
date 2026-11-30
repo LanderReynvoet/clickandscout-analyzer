@@ -23,7 +23,7 @@ export const hasActs = (tms: TeamMatch[]) => tms.some(tm => ralliesOf(tm)?.ralli
 
 const pName = (n: number | null, names: Record<number, string>) => (n == null ? 'onbekend' : `#${n} ${names[n] ?? ''}`.trim());
 export function zoneLabel(z: number | null | undefined): string {
-  switch (z) { case 4: return 'pos 4'; case 3: return 'midden'; case 2: return 'pos 2'; case 8: case 6: return 'pipe'; case 1: case 9: return 'achter rechts'; case 5: case 7: return 'achter links'; default: return '?'; }
+  switch (z) { case 4: return 'pos 4'; case 3: return 'midden'; case 2: return 'pos 2'; case 8: case 6: return 'pos 6 (pipe)'; case 1: case 9: return 'pos 1'; case 5: case 7: return 'pos 5'; default: return '?'; }
 }
 const TYPE: Record<string, string> = { H: 'hoge bal', M: 'halfhoog', Q: 'quick', T: 'gespannen', U: 'super', N: 'snel/slide', O: 'overig' };
 export const typeLabel = (t?: string) => TYPE[t ?? ''] ?? 'onbekend';
@@ -70,6 +70,8 @@ export function setterByPass(tms: TeamMatch[]) {
   return { rows, rotations: [1, 6, 5, 4, 3, 2].filter(x => rot.has(x)).map(x => ({ rot: x, ...rot.get(x)! })) };
 }
 
+/** DataVolley gebruikt 9 zones (7–9 = midden van het veld); wij tonen de gewone 6 volleybalzones. */
+const STD_ZONE: Record<number, number> = { 7: 5, 8: 6, 9: 1 };
 // 3: opslag van de tegenstander → onze side-out
 export interface SoRow { key: string; n: number; won: number; pos: number; rec: number }
 export function sideOutByServe(tms: TeamMatch[]) {
@@ -78,14 +80,14 @@ export function sideOutByServe(tms: TeamMatch[]) {
     if (r.server !== opp) continue;
     const s = r.acts?.find(a => a.k === 'S' && a.t === opp); if (!s || s.e === '=') continue;
     const rec = r.acts?.find(a => a.k === 'R' && a.t === me);
-    for (const [m, k] of [[zones, s.ze ? `zone ${s.ze}` : '?'], [types, SERVE_TYPE[s.ty ?? ''] ?? 'onbekend']] as const) {
+    for (const [m, k] of [[zones, s.ze ? `zone ${STD_ZONE[s.ze] ?? s.ze}` : '?'], [types, SERVE_TYPE[s.ty ?? ''] ?? 'onbekend']] as const) {
       const o = m.get(k) ?? { key: k, n: 0, won: 0, pos: 0, rec: 0 };
       o.n++; if (r.winner === me) o.won++;
       if (rec) { o.rec++; if (rec.e === '#' || rec.e === '+') o.pos++; }
       m.set(k, o);
     }
   }
-  const zoneOrder = ['zone 4', 'zone 3', 'zone 2', 'zone 7', 'zone 8', 'zone 9', 'zone 5', 'zone 6', 'zone 1'];
+  const zoneOrder = ['zone 4', 'zone 3', 'zone 2', 'zone 5', 'zone 6', 'zone 1'];
   return { zones: zoneOrder.map(z => zones.get(z)).filter((x): x is SoRow => !!x), types: [...types.values()].sort((a, b) => b.n - a.n) };
 }
 

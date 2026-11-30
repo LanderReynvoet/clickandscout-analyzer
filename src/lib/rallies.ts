@@ -96,7 +96,7 @@ export function momentOf(set: number, h: number, a: number): Moment {
   if (set >= 5) return m >= 12 ? 'Money-time' : m >= 5 ? 'Midden' : 'Begin';
   return m >= 20 ? 'Money-time' : m >= 10 ? 'Midden' : 'Begin';
 }
-const ZONE_LABEL = (z: number | null) => (z === 4 || z === 7 ? 'pos 4' : z === 3 ? 'pos 3' : z === 2 || z === 9 ? 'pos 2' : z == null ? '?' : 'achterlijn');
+const ZONE_LABEL = (z: number | null) => (z === 4 ? 'pos 4' : z === 3 ? 'midden' : z === 2 ? 'pos 2' : z === 1 || z === 9 ? 'pos 1' : z === 6 || z === 8 ? 'pos 6 (pipe)' : z === 5 || z === 7 ? 'pos 5' : '?');
 
 interface Cell { n: number; k: number; e: number }
 const cell = (): Cell => ({ n: 0, k: 0, e: 0 });
