@@ -356,3 +356,61 @@ tr:last-child td { border-bottom: none; }
   .vitem, .brot, .stack-row, .rbars > div, .mcourt, .sblock li { break-inside: avoid; }
   .legend-line .lg { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 }
+
+/* ---------- critique + emil-design-eng ---------- */
+:root { --ease-out: cubic-bezier(0.23, 1, 0.32, 1); }
+button { transition: transform 160ms var(--ease-out), background-color 150ms ease, border-color 150ms ease; }
+button:active { transform: scale(0.97); }
+button:hover { background: var(--surface); border-color: var(--border); }
+@media (hover: hover) and (pointer: fine) {
+  button:hover { background: var(--surface-2); border-color: var(--axis); }
+  .tabs button:hover { background: none; opacity: 1; }
+}
+.tabs button:active { transform: none; }
+
+/* koppen: geen hoofdletters op alles, "voor wie" als label */
+h3 { text-transform: none; letter-spacing: 0.005em; font-size: 1.2rem; }
+.sblock-head { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
+.sblock-head h3 { margin: 0; }
+.sblock-head .who { font-size: 0.74rem; color: var(--muted); border: 1px solid var(--border); border-radius: 999px; padding: 1px 9px; }
+.sblock { border-top: none; }
+ul.concl { margin: 0 0 14px; padding-left: 0; list-style: none; display: grid; gap: 6px; }
+ul.concl li { position: relative; padding-left: 14px; line-height: 1.45; }
+ul.concl li::before { content: ''; position: absolute; left: 0; top: 0.62em; width: 6px; height: 6px; border-radius: 50%; background: var(--gold); }
+
+/* volle breedte: visual links, conclusies rechts */
+.split { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 28px; align-items: start; }
+.split ul.concl { margin: 0; align-self: center; font-size: 1rem; }
+.split .mcourt { max-width: none; }
+.split .mcourt > div:not(.net):not(.front-gap) { min-height: 64px; font-size: 0.9rem; }
+.split .mcourt strong { font-size: 1.15rem; }
+@media (max-width: 640px) { .split { grid-template-columns: 1fr; } }
+
+/* minder kaders: cellen zonder harde rand, rustiger lijnen */
+.mcourt > div:not(.net) { border-color: transparent; background-clip: padding-box; }
+.mcourt > div:not(.net):not([style*="background"]) { background: var(--surface-2); }
+.span-all .vgrid { grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 18px 24px; }
+.span-all .vitem .court-wrap svg { max-height: 140px; }
+@media print {
+  .sblock { border-top: none !important; border-bottom: 1px solid #ddd !important; border-radius: 0; }
+  .split { grid-template-columns: 1.1fr 1fr; }
+  .span-all .vgrid { grid-template-columns: repeat(3, 1fr); }
+  .sblock-head .who { border-color: #ccc; }
+}
+/* één veldstijl in de korte scouting: zelfde breedte, lijnen en net */
+.short-scout .court-wrap svg, .short-scout .dircourt { width: 100%; max-width: 280px; max-height: none !important; height: auto; }
+.short-scout .mcourt .net { height: 2px; background: var(--net); }
+.short-scout .mcourt { max-width: 280px; }
+.short-scout .split .mcourt { max-width: 420px; }
+.short-scout .vitem { display: grid; gap: 6px; align-content: start; }
+/* ronde 3: weinig data stiller, opslagtype neutraal */
+.short-scout .vitem.low { opacity: 0.55; }
+.short-scout .vitem.low .court-wrap svg, .short-scout .vitem.low .dircourt { max-width: 200px; }
+.short-scout .badge.t-jump, .short-scout .badge.t-jumpfloat, .short-scout .badge { background: transparent; border-color: var(--border); color: var(--ink-2); font-weight: 600; }
+@media print { .short-scout .vitem.low { opacity: 0.6; } }
+/* veldjes mogen nooit breder worden dan hun kolom (ontvangers per rotatie) */
+.mcourt { grid-template-columns: repeat(3, minmax(0, 1fr)); width: 100%; }
+.mcourt > div:not(.net) { min-width: 0; overflow: hidden; padding: 4px 3px; }
+.mcourt .rc { white-space: normal; text-align: center; line-height: 1.25; display: block; }
+.short-scout .vgrid { grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); }
+.short-scout .vgrid > .vitem { min-width: 0; }

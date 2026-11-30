@@ -21,7 +21,7 @@ export function ShortScout({ tms, team, label, onBack }: { tms: TeamMatch[]; tea
           <div>
             <h2 style={{ margin: 0 }}>Scouting · {team}{label ? ` · ${label}` : ''}</h2>
             <span className="muted small">{tms.length} match(en): {tms.map(t => `${dateFmt(t.date)} vs ${t.opp}`).join(', ')}</span>
-            <div className="small legend-line"><span className="lg good" />kans voor ons <span className="lg bad" />opletten · S1–S6 = positie van hun spelverdeler · tussen haakjes = aantal keer</div>
+            <div className="small legend-line"><span className="lg good" />kans voor ons <span className="lg bad" />opletten · S1–S6 = positie van hun spelverdeler · tussen haakjes = aantal keer · bleek = weinig data</div>
           </div>
           <div className="row no-print">
             <button onClick={onBack}>Volledig rapport</button>
@@ -32,11 +32,17 @@ export function ShortScout({ tms, team, label, onBack }: { tms: TeamMatch[]; tea
       {!hasActs(tms) ? <section className="card"><p className="small muted">Deze korte scouting vraagt .dvw-bestanden van de matchen van deze tegenstander (eventueel opnieuw importeren).</p></section> : (
         <section className="sgrid">
           {blocks.map(b => (
-            <div className={`card sblock${b.visual && (b.visual.kind === 'attackerCourts' || b.visual.kind === 'servers') ? ' span-all' : ''}`} key={b.title}>
-              <h3>{b.title}</h3>
-              <div className="muted small">{b.who}</div>
-              {b.visual && <Vis v={b.visual} />}
-              {b.points.length > 0 && <ul>{b.points.map((p, i) => <li key={i}><Rich text={p} /></li>)}</ul>}
+            <div className={`card sblock${b.visual && ['attackerCourts', 'servers', 'court'].includes(b.visual.kind) ? ' span-all' : ''}`} key={b.title}>
+              <div className="sblock-head"><h3>{b.title}</h3><span className="who">{b.who}</span></div>
+              {b.visual?.kind === 'court' ? (
+                <div className="split">
+                  <div className="split-vis"><Vis v={b.visual} /></div>
+                  <ul className="concl">{b.points.map((p, i) => <li key={i}><Rich text={p} /></li>)}</ul>
+                </div>
+              ) : <>
+                {b.points.length > 0 && <ul className="concl">{b.points.map((p, i) => <li key={i}><Rich text={p} /></li>)}</ul>}
+                {b.visual && <Vis v={b.visual} />}
+              </>}
             </div>
           ))}
         </section>
@@ -70,7 +76,7 @@ function Vis({ v }: { v: Visual }) {
   switch (v.kind) {
     case 'servers': return (
       <div className="vgrid">{v.items.map(s => (
-        <div key={s.label} className="vitem">
+        <div key={s.label} className={`vitem${s.n < 8 ? ' low' : ''}`}>
           <div className="vhead"><strong>{s.label}</strong><span className={`badge t-${s.type.replace(/\W/g, '')}`}>{s.type}</span></div>
           {s.arrows.length >= 3 ? <Court compact arrows={s.arrows.map(a => ({ ...a, outcome: 'continue' as const }))} title={`Opslagen van ${s.label}`} /> : <MiniCourt small cells={shareCells(s.ends)} />}
           <div className="small muted">{s.ace} {s.ace === 1 ? 'ace' : 'aces'} · {s.err} {s.err === 1 ? 'fout' : 'fouten'} · {s.n} opslagen</div>
@@ -79,7 +85,7 @@ function Vis({ v }: { v: Visual }) {
     );
     case 'attackerCourts': return (
       <div className="vgrid wide">{v.items.map(a => (
-        <div key={a.label} className="vitem">
+        <div key={a.label} className={`vitem${a.n < 6 ? ' low' : ''}`}>
           <div className="vhead"><strong>{a.label}</strong><span className="small muted">{a.role}</span><span className="small">kill <strong>{pct(a.kill)}</strong></span></div>
           <DirCourt dirs={a.dirs} />
           <div className="small">{a.n < 6 && <span className="muted">weinig data · </span>}{a.dirs[0] && <>1e: <strong>{a.dirs[0].cat} {pct(a.dirs[0].share)}</strong></>}{a.dirs[1] && <> · 2e: {a.dirs[1].cat} {pct(a.dirs[1].share)}</>} <span className="muted">({a.n})</span></div>
@@ -155,7 +161,7 @@ function DirCourt({ dirs }: { dirs: { cat: string; share: number; x1: number; y1
   return (
     <svg viewBox={`-8 -8 ${CW + 16} ${CH + 16}`} className="dircourt" role="img" aria-label={dirs.map(d => `${d.cat} ${pct(d.share)}`).join(', ')}>
       <defs>{['a', 'b'].map((k, i) => <marker key={k} id={`dm-${k}`} viewBox="0 0 10 10" refX="7" refY="5" markerWidth="4" markerHeight="4" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill={i ? 'var(--s2)' : 'var(--s1)'} /></marker>)}</defs>
-      <rect x={0} y={0} width={CW} height={CH} fill="var(--court)" stroke="var(--court-line)" />
+      <rect x={0} y={0} width={CW} height={CH} fill="var(--court)" stroke="var(--court-line)" strokeWidth={1} />
       <line x1={CW / 3} y1={0} x2={CW / 3} y2={CH} stroke="var(--court-line)" strokeWidth={0.6} />
       <line x1={(2 * CW) / 3} y1={0} x2={(2 * CW) / 3} y2={CH} stroke="var(--court-line)" strokeWidth={0.6} />
       <line x1={CW / 2} y1={-5} x2={CW / 2} y2={CH + 5} stroke="var(--net)" strokeWidth={2} />

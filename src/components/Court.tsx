@@ -24,7 +24,7 @@ export function Court({ arrows, heat = false, title, compact = false, dots = fal
             </marker>
           ))}
         </defs>
-        <rect x={0} y={0} width={W} height={H} fill="var(--court)" stroke="var(--court-line)" strokeWidth={1.2} />
+        <rect x={0} y={0} width={W} height={H} fill="var(--court)" stroke="var(--court-line)" strokeWidth={1} />
         {heat && cells.map((n, i) => {
           const depth = Math.floor(i / 3), lane = i % 3;
           const x = W / 2 + (depth * W) / 6, y = (lane * H) / 3;
@@ -37,7 +37,7 @@ export function Court({ arrows, heat = false, title, compact = false, dots = fal
         })}
         <line x1={W / 3} y1={0} x2={W / 3} y2={H} stroke="var(--court-line)" strokeWidth={0.8} />
         <line x1={(2 * W) / 3} y1={0} x2={(2 * W) / 3} y2={H} stroke="var(--court-line)" strokeWidth={0.8} />
-        <line x1={W / 2} y1={-8} x2={W / 2} y2={H + 8} stroke="var(--net)" strokeWidth={2.5} />
+        <line x1={W / 2} y1={-8} x2={W / 2} y2={H + 8} stroke="var(--net)" strokeWidth={2} />
         {dots && (() => {
           // fijnmazige heatmap (6 x 6 vakken op de helft van de tegenstander) met elk eindpunt als bolletje
           const g = Array.from({ length: 36 }, () => 0);
