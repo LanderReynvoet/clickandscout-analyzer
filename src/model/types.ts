@@ -166,7 +166,7 @@ export interface Rally {
   /** voorste lijn (posities 4, 3, 2) bij de start van de rally */
   front?: { home: (number | null)[]; away: (number | null)[] };
 }
-export interface RallyAct { t: 'home' | 'away'; n: number | null; k: string; e: Sym; z: number | null; ty?: string; ze?: number | null; c?: string | null; x?: number; y?: number }
+export interface RallyAct { t: 'home' | 'away'; n: number | null; k: string; e: Sym; z: number | null; ty?: string; ze?: number | null; c?: string | null; x?: number; y?: number; sx?: number; sy?: number }
 export interface Timeout { set: number; team: 'home' | 'away'; home: number; away: number }
 export interface RalliesData extends ParsedReportBase { type: 'rallies'; rallies: Rally[]; timeouts: Timeout[]; names?: { home: Record<number, string>; away: Record<number, string> } }
 

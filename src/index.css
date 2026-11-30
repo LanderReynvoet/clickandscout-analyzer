@@ -215,3 +215,23 @@ td.bad, span.bad { color: var(--critical); font-weight: 600; }
   .brand h1 { font-size: 1.25rem; }
   .brand .brand-sub { display: none; }
 }
+
+/* visuele hulpjes voor patronen */
+.pb { display: inline-flex; align-items: center; gap: 6px; min-width: 90px; }
+.pb .bar { flex: 1; height: 8px; background: var(--surface-2); border-radius: 4px; overflow: hidden; min-width: 40px; }
+.pb .bar i { display: block; height: 100%; background: var(--accent); border-radius: 4px; }
+.pb.good .bar i { background: var(--good); } .pb.bad .bar i { background: var(--critical); }
+.pb .t { min-width: 34px; text-align: right; }
+.stack { display: flex; height: 22px; border-radius: 4px; overflow: hidden; gap: 2px; }
+.stack > span { display: flex; align-items: center; justify-content: center; color: #fff; font-size: 0.75rem; font-weight: 600; white-space: nowrap; overflow: hidden; }
+.stack-row { display: grid; grid-template-columns: 110px 1fr 70px; gap: 10px; align-items: center; margin: 6px 0; font-size: 0.86rem; }
+.key { background: var(--surface-2); border-left: 4px solid var(--gold, #b58236); padding: 8px 12px; border-radius: 6px; margin: 4px 0 12px; font-size: 0.92rem; }
+.key + .key { margin-top: -6px; }
+.zgrid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 3px; max-width: 320px; }
+.zgrid .net { grid-column: 1 / -1; text-align: center; font-size: 0.72rem; color: var(--muted); border-bottom: 3px solid var(--net, var(--muted)); padding-bottom: 2px; }
+.zgrid .z { border-radius: 4px; padding: 8px 4px; text-align: center; font-size: 0.78rem; border: 1px solid var(--border); }
+.zgrid .z strong { display: block; font-size: 1.05rem; }
+.bigpair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 8px; }
+.bigpair > div { background: var(--surface-2); border-radius: 8px; padding: 10px; text-align: center; }
+.bigpair strong { display: block; font-size: 1.5rem; }
+@media (max-width: 600px) { .stack-row { grid-template-columns: 80px 1fr 52px; } }

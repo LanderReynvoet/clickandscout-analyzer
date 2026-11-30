@@ -170,7 +170,7 @@ export function parseDvw(text: string, fileName?: string): ParsedReport[] {
         contacts: skills.length,
         acts: skills.map(a => {
           const o: RallyAct = { t: a.side, n: a.number, k: a.skill, e: a.ev, z: a.start, ty: a.type, ze: a.end, c: a.combo };
-          if (a.skill === 'A' || a.skill === 'S') { const ar = arrowOf(a, fieldsOf.get(a) ?? [], a.skill === 'S'); if (ar) { o.x = Math.round(ar.x2 * 1000) / 1000; o.y = Math.round(ar.y2 * 1000) / 1000; } }
+          if (a.skill === 'A' || a.skill === 'S') { const ar = arrowOf(a, fieldsOf.get(a) ?? [], a.skill === 'S'); if (ar) { const q = (v: number) => Math.round(v * 1000) / 1000; o.x = q(ar.x2); o.y = q(ar.y2); o.sx = q(ar.x1); o.sy = q(ar.y1); } }
           return o;
         }),
         front: curFront,

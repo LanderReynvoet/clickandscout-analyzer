@@ -193,7 +193,7 @@ export function attackPoints(tms: TeamMatch[], player?: number | null): Arrow[] 
   const out: Arrow[] = [];
   for (const { r, me } of rallyCtx(tms)) for (const a of r.acts ?? []) {
     if (a.t !== me || a.k !== 'A' || a.x == null || a.y == null || (player != null && a.n !== player)) continue;
-    out.push({ x1: a.x, y1: a.y, x2: a.x, y2: a.y, outcome: a.e === '#' ? 'point' : a.e === '=' || a.e === '/' ? 'error' : 'continue' });
+    out.push({ x1: a.sx ?? a.x, y1: a.sy ?? a.y, x2: a.x, y2: a.y, outcome: a.e === '#' ? 'point' : a.e === '=' || a.e === '/' ? 'error' : 'continue' });
   }
   return out;
 }

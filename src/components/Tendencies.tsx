@@ -3,17 +3,17 @@ import { useMemo } from 'react';
 import type { TeamMatch } from '../lib/analysis.ts';
 import { pctFmt } from '../lib/analysis.ts';
 import { MOMENTS, attackByMoment, blockStats, rotationPoints, type MomentRow } from '../lib/rallies.ts';
-import { tone } from './ui.tsx';
+import { Pb } from './Patterns.tsx';
 
 function MomentTable({ rows, totals, first }: { rows: MomentRow[]; totals: Record<string, number>; first: string }) {
   if (!rows.length) return null;
   return (
     <div className="table-wrap"><table>
-      <thead><tr><th className="l">{first}</th>{MOMENTS.map(m => <th key={m}>{m}<div className="small muted">aandeel · kill</div></th>)}</tr></thead>
+      <thead><tr><th className="l">{first}</th>{MOMENTS.map(m => <th key={m}>{m}<div className="small muted">aandeel</div></th>)}</tr></thead>
       <tbody>{rows.map(r => (
         <tr key={r.name + r.player}>
           <td className="l">{r.player != null ? `#${r.player} ` : ''}{r.name}</td>
-          {MOMENTS.map(m => { const c = r.by[m]; return <td key={m}>{c.n ? <><strong>{pctFmt(c.n / totals[m])}</strong> <span className="muted small">({c.n}) · {pctFmt(c.k / c.n)}</span></> : '–'}</td>; })}
+          {MOMENTS.map(m => { const c = r.by[m]; const top = Math.max(...rows.map(x => x.by[m].n)); return <td key={m}>{c.n ? <><Pb v={c.n / totals[m]} bold={c.n === top} /> <span className="muted small">kill {pctFmt(c.k / c.n)}</span></> : '–'}</td>; })}
         </tr>
       ))}</tbody>
     </table></div>
@@ -38,18 +38,18 @@ export function Tendencies({ tms }: { tms: TeamMatch[] }) {
         <h3>Punten per rotatie</h3>
         <div className="table-wrap"><table>
           <thead><tr><th className="l">Rotatie</th><th>Gewonnen</th><th>%</th></tr></thead>
-          <tbody>{rp.map(r => <tr key={r.rot}><td className="l">S{r.rot}</td><td>{r.won}/{r.n}</td><td className={tone(r.n ? r.won / r.n : null, 0.55, 0.45)}>{pctFmt(r.n ? r.won / r.n : null)}</td></tr>)}</tbody>
+          <tbody>{rp.map(r => <tr key={r.rot}><td className="l">S{r.rot}</td><td>{r.won}/{r.n}</td><td><Pb v={r.n ? r.won / r.n : null} good={0.55} bad={0.45} bold={r.n > 0 && r.won / r.n === Math.max(...rp.map(x => x.won / Math.max(1, x.n)))} /></td></tr>)}</tbody>
         </table></div>
         <h3 style={{ marginTop: 16 }}>Blokkers</h3>
         <div className="table-wrap"><table>
           <thead><tr><th className="l">Speler</th><th>Rally's voorlijn</th><th>Blokpunten</th><th>Aanrakingen</th><th>Fouten</th><th>Punt per 10 rally's</th></tr></thead>
-          <tbody>{bs.blockers.map(b => <tr key={b.player}><td className="l">#{b.player} {b.name}</td><td>{b.front}</td><td>{b.pts}</td><td>{b.touch}</td><td>{b.err}</td><td>{(b.pts / b.front * 10).toFixed(1)}</td></tr>)}</tbody>
+          <tbody>{bs.blockers.map(b => <tr key={b.player}><td className="l">{b === bs.blockers[0] ? <strong>#{b.player} {b.name}</strong> : <>#{b.player} {b.name}</>}</td><td>{b.front}</td><td>{b.pts}</td><td>{b.touch}</td><td>{b.err}</td><td>{(b.pts / b.front * 10).toFixed(1)}</td></tr>)}</tbody>
         </table></div>
         {bs.fronts.length > 0 && <>
           <h3 style={{ marginTop: 16 }}>Blokopstellingen (voorlijn)</h3>
           <div className="table-wrap"><table>
             <thead><tr><th className="l">Voorlijn (pos 4, 3, 2)</th><th>Rally's</th><th>Kill% tegenstander</th><th>Blokpunten</th></tr></thead>
-            <tbody>{bs.fronts.map(f => <tr key={f.key}><td className="l">{f.names}</td><td>{f.n}</td><td className={tone(f.oppKill / f.oppAtt, 0.35, 0.45, false)}>{pctFmt(f.oppKill / f.oppAtt)} <span className="muted small">({f.oppAtt})</span></td><td>{f.blockPts}</td></tr>)}</tbody>
+            <tbody>{bs.fronts.map(f => <tr key={f.key}><td className="l">{f === bs.fronts[0] ? <strong>{f.names}</strong> : f.names}</td><td>{f.n}</td><td><Pb v={f.oppKill / f.oppAtt} n={f.oppAtt} good={0.35} bad={0.45} lowGood bold={f === bs.fronts[0]} /></td><td>{f.blockPts}</td></tr>)}</tbody>
           </table></div>
           <p className="small muted">Gesorteerd van sterkste naar zwakste: laagste kill% van de tegenstander tegen dat trio. Minstens 8 aanvallen.</p>
         </>}

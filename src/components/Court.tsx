@@ -45,6 +45,7 @@ export function Court({ arrows, heat = false, title, compact = false, dots = fal
           const mx = Math.max(1, ...g);
           return <>
             {g.map((n, i) => n ? <rect key={i} x={W / 2 + Math.floor(i / 6) * W / 12} y={(i % 6) * H / 6} width={W / 12} height={H / 6} fill="var(--accent)" opacity={0.08 + 0.45 * n / mx} /> : null)}
+            {arrows.map((a, i) => a.x1 !== a.x2 || a.y1 !== a.y2 ? <line key={'l' + i} x1={X(a.x1)} y1={Y(a.y1)} x2={X(a.x2)} y2={Y(a.y2)} stroke={OUT[a.outcome]} strokeWidth={1} opacity={arrows.length > 60 ? 0.25 : 0.5} /> : null)}
             {arrows.map((a, i) => <circle key={'d' + i} cx={X(a.x2)} cy={Y(a.y2)} r={2.6} fill={OUT[a.outcome]} opacity={0.85} stroke="var(--surface)" strokeWidth={0.6}><title>{OUTCOME_LABEL[a.outcome]}</title></circle>)}
           </>;
         })()}
