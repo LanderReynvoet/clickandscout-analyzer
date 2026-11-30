@@ -135,6 +135,7 @@ export function parseDvw(text: string, fileName?: string): ParsedReport[] {
   const raw: { a: Action; f: string[] }[] = [];
   let rallyIdx = 0, rallyStart: string | null = null, rallyVideo: number | null = null, home = 0, away = 0, lastSet = 1;
   let cur: Action[] = [];
+  let curFront: Rally['front'];
   let firstTime: string | null = null;
   for (const line of sec.get('SCOUT') ?? []) {
     const f = line.split(';');
@@ -166,8 +167,10 @@ export function parseDvw(text: string, fileName?: string): ParsedReport[] {
         start: rallyStart ?? time, end: time, video: rallyVideo ?? int(f[12]),
         how, player: last?.number ?? null, playerTeam: last?.side ?? null, skill: last?.skill ?? null,
         contacts: skills.length,
+        acts: skills.filter(a => a.skill === 'A' || a.skill === 'B').map(a => ({ t: a.side, n: a.number, k: a.skill as 'A' | 'B', e: a.ev, z: a.start })),
+        front: curFront,
       });
-      rallyIdx++; cur = []; rallyStart = null; rallyVideo = null;
+      rallyIdx++; cur = []; curFront = undefined; rallyStart = null; rallyVideo = null;
       continue;
     }
     const tm = code.match(/^([*a])T/);
@@ -181,7 +184,11 @@ export function parseDvw(text: string, fileName?: string): ParsedReport[] {
       start: int(m[8]), end: int(m[9]), sub: m[10] && /[A-D]/.test(m[10]) ? m[10] : null,
       c1: null, c3: null, time, set, homeRot: int(f[9]), awayRot: int(f[10]), video: int(f[12]), rally: rallyIdx,
     };
-    if (!rallyStart) { rallyStart = time; rallyVideo = a.video; }
+    if (!rallyStart) {
+      rallyStart = time; rallyVideo = a.video;
+      const pos = (i: number) => int(f[i]);
+      if (pos(15) != null) curFront = { home: [pos(17), pos(16), pos(15)], away: [pos(23), pos(22), pos(21)] };
+    }
     cur.push(a); actions.push(a); raw.push({ a, f });
   }
   const nSets = Math.max(1, ...rallies.map(r => r.set));
@@ -356,7 +363,8 @@ export function parseDvw(text: string, fileName?: string): ParsedReport[] {
     if (posAtt.length) out.push({ ...tb, type: 'teamDistribution', panels } as DistributionData);
   }
 
-  out.push({ ...base, checks: [], type: 'rallies', team: null, rallies, timeouts } as RalliesData);
+  out.push({ ...base, checks: [], type: 'rallies', team: null, rallies, timeouts,
+    names: { home: Object.fromEntries(players.home.map(p => [p.number, p.short])), away: Object.fromEntries(players.away.map(p => [p.number, p.short])) } } as RalliesData);
   return out;
 }
 

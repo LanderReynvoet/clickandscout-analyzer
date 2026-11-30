@@ -2,6 +2,7 @@
 import { arrowsOf, playerSeasons, summarize, direction, startLane, pctFmt, type TeamMatch, type TaggedArrow } from './analysis.ts';
 import { receptionByRotation, weakZones } from './rotations.ts';
 import { phaseGaps } from './focus.ts';
+import { rallyPlanPoints } from './rallies.ts';
 import type { ReceptionData } from '../model/types.ts';
 
 export interface PlanSection { title: string; points: string[] }
@@ -95,5 +96,7 @@ export function gamePlan(tms: TeamMatch[]): PlanSection[] {
     if (dangerous.length) sp.push(`Gevaarlijke serveerders: ${dangerous.join(', ')}.`);
   }
   if (sp.length) out.push({ title: 'Hun opslag', points: sp });
+  const rp = rallyPlanPoints(tms);
+  if (rp.length) out.push({ title: 'Spelmomenten, rotaties en blok (.dvw)', points: rp });
   return out;
 }

@@ -30,7 +30,7 @@ Deze repository bevat geen matchdata.
      vaardigheid (`= / - ! + #`), aanval per fase, en aanvals-/opslagrichtingen per speler, type en rotatie.
    - **Spelers**: profiel per speler over alle matchen, met evolutie, fases, aanvalstypes en richtingen.
    - **Tegenstander**: scoutingrapport met bovenaan een **speelplan** (op wie en waar serveren, wat blokken per
-     aanvaller, zwakke rotaties, hun opslag), daarna aanvallers, ontvangers, serveerders, rotaties en richtingen.
+     aanvaller, zwakke rotaties, hun opslag), uit `.dvw` ook wie de bal krijgt per spelmoment (begin, midden, money-time), punten per rotatie, de beste blokkers en blokopstellingen; daarna aanvallers, ontvangers, serveerders, rotaties en richtingen.
      Standaard per matchtype (A-ploeg en reserven apart). Afdrukbaar als PDF.
    - **Data**: overzicht van welke rapporten per match zijn ingeladen, resultaten van de controles,
      export/import als JSON.
