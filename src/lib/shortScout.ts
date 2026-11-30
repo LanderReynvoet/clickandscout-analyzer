@@ -10,6 +10,7 @@ export type Visual =
   | { kind: 'court'; title: string; values: Zones; counts: Zones; lowGood: boolean }
   | { kind: 'rotations'; items: { rot: number; v: number; n: number }[] }
   | { kind: 'rotZones'; items: { rot: number; n: number; zones: Record<string, number>; player: string }[] }
+  | { kind: 'passZones'; items: { q: string; n: number; zones: Record<string, number>; player: string }[] }
   | { kind: 'block'; best?: { label: string; slot: string }; weak?: { label: string; slot: string } };
 export interface Block { title: string; who: string; points: string[]; visual?: Visual }
 const pc = (a: number, b: number) => `${b ? Math.round((100 * a) / b) : 0}%`;
@@ -108,6 +109,15 @@ export function shortScout(tms: TeamMatch[]): Block[] {
   const sp = setterByPass(tms);
   const rz = sp.rotations.filter(r => r.n >= 4).map(r => ({ rot: r.rot, n: r.n, zones: Object.fromEntries([...r.zones].filter(([k]) => k !== '?')), player: topOf(r.players, 1)[0]?.[0] ?? '' }));
   if (midP.length || rz.length) out.push({ title: 'Voor de middens', who: 'middenblokkers: waar gaat de eerste bal na receptie, per rotatie', points: midP, visual: rz.some(r => Object.keys(r.zones).length) ? { kind: 'rotZones', items: rz } : undefined });
+
+  const pz = sp.rows.filter(r => r.n >= 3).map(r => ({ q: r.q, n: r.n, zones: Object.fromEntries([...r.zones].filter(([k]) => k !== '?')), player: topOf(r.players, 1)[0]?.[0] ?? '' }));
+  if (pz.some(r => Object.keys(r.zones).length)) {
+    const goodR = sp.rows.filter(r => r.q.startsWith('perfect') || r.q.startsWith('goed'));
+    const gz = new Map<string, number>(); let gn = 0;
+    for (const r of goodR) for (const [k, v] of r.zones) if (k !== '?') { gz.set(k, (gz.get(k) ?? 0) + v); gn += v; }
+    const t = topOf(gz, 1)[0];
+    out.push({ title: 'Middens: na de receptie', who: 'middenblokkers: welke positie wordt gespeeld volgens de kwaliteit van hun pass', points: t && gn >= 5 ? [`Bij een goede pass (# of +) gaat **${pc(t[1], gn)} naar ${t[0]}**.`] : [], visual: { kind: 'passZones', items: pz } });
+  }
 
   // ---- opposite: blok op hun pos 4 + hun opposite ----
   const oppP: string[] = [];

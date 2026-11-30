@@ -97,10 +97,10 @@ function Vis({ v }: { v: Visual }) {
         return <div key={r}><span className="rl">S{r}</span><div className="bar"><i style={{ width: `${o.v * 100}%`, background: o.v === best ? 'var(--critical)' : o.v === worst ? 'var(--good)' : 'var(--accent)' }} /></div><span className="small">{o.v === best || o.v === worst ? <strong>{pct(o.v)}</strong> : pct(o.v)}</span></div>; })}
         <div className="small muted">Punten gewonnen per rotatie (rood = hun sterkste, groen = hun zwakste).</div></div>
     );
-    case 'rotZones': return (
-      <div>{v.items.map(r => { const tot = GROUPS.reduce((s, g) => s + g.zones.reduce((a, z) => a + (r.zones[z] ?? 0), 0), 0) || 1; return (
-        <div key={r.rot} className="stack-row">
-          <span><strong>S{r.rot}</strong> <span className="muted small">({r.n})</span></span>
+    case 'rotZones': case 'passZones': return (
+      <div>{(v.items as { n: number; zones: Record<string, number>; player: string; rot?: number; q?: string }[]).map(r => { const tot = GROUPS.reduce((s, g) => s + g.zones.reduce((a, z) => a + (r.zones[z] ?? 0), 0), 0) || 1; return (
+        <div key={r.rot ?? r.q} className="stack-row">
+          <span><strong>{r.rot != null ? `S${r.rot}` : r.q}</strong> <span className="muted small">({r.n})</span></span>
           <div className="stack">{GROUPS.map(g => ({ g, n: g.zones.reduce((a, z) => a + (r.zones[z] ?? 0), 0) })).filter(x => x.n).map(({ g, n }) => <span key={g.g} style={{ width: `${100 * n / tot}%`, background: g.c }}>{n / tot >= 0.2 ? pct(n / tot) : ''}</span>)}</div>
           <span className="small">{r.player}</span>
         </div>
