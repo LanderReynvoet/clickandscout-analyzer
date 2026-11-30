@@ -266,3 +266,13 @@ td.bad, span.bad { color: var(--critical); font-weight: 600; }
 .frontrow > div:not(.netline) { border-radius: 4px; padding: 6px; min-height: 56px; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; font-size: 0.8rem; border: 1px solid var(--border); }
 .frontrow .netline { grid-column: 1 / -1; border-top: 3px solid var(--muted); text-align: center; font-size: 0.68rem; color: var(--muted); }
 @media print { .short-scout .stack > span, .short-scout .mcourt > div, .short-scout .frontrow > div, .short-scout .bar i { -webkit-print-color-adjust: exact; print-color-adjust: exact; } }
+.vgrid.wide { grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); }
+.vitem .court-wrap { margin: 2px 0; }
+.brot { display: grid; grid-template-columns: 30px repeat(3, 1fr); gap: 4px; align-items: center; margin: 3px 0; font-size: 0.8rem; }
+.brot > span { background: var(--surface-2); border: 1px solid var(--border); border-radius: 4px; padding: 4px 6px; text-align: center; }
+.brot > span.best { background: color-mix(in srgb, var(--critical) 32%, transparent); font-weight: 600; }
+.brot > span.weak { background: color-mix(in srgb, var(--good) 40%, transparent); font-weight: 600; }
+@media print { .brot > span { -webkit-print-color-adjust: exact; print-color-adjust: exact; } }
+.sblock.span-all { grid-column: 1 / -1; }
+.span-all .vgrid.wide, .span-all .vgrid { grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); }
+@media print { .span-all .vgrid.wide, .span-all .vgrid { grid-template-columns: repeat(4, 1fr); } }

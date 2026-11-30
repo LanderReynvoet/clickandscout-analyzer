@@ -1,17 +1,22 @@
 // Korte scouting per rol (uit .dvw-balcontacten van de tegenstander). Tekst met **bold** voor de kern.
 import type { TeamMatch } from './analysis.ts';
+import type { Arrow, RallyAct } from '../model/types.ts';
 import { rallyCtx, sideOutByServe, setterByPass, STD_ZONE, zoneLabel, typeLabel, topOf } from './patterns.ts';
 import { attackByMoment, blockStats, rotationPoints, rotationRallyStats } from './rallies.ts';
 
 export type Zones = Record<number, number>;
 export type Visual =
-  | { kind: 'servers'; items: { label: string; type: string; ends: Zones; ace: number; err: number; n: number }[] }
+  | { kind: 'servers'; items: { label: string; type: string; ends: Zones; ace: number; err: number; n: number; arrows: Arrow[] }[] }
+  | { kind: 'attackerCourts'; items: { label: string; n: number; kill: number; first: string; second: string; arrows: Arrow[] }[] }
+  | { kind: 'blockRot'; items: { rot: number; front: { label: string; tag: 'best' | 'weak' | null }[] }[] }
+  | { kind: 'recRot'; items: { rot: number; players: { label: string; n: number; pos: number; weak: boolean }[] }[] }
   | { kind: 'attackers'; items: { label: string; n: number; kill: number; dirs: Record<string, number> }[] }
   | { kind: 'court'; title: string; values: Zones; counts: Zones; lowGood: boolean }
   | { kind: 'rotations'; items: { rot: number; v: number; n: number }[] }
   | { kind: 'rotZones'; items: { rot: number; n: number; zones: Record<string, number>; player: string }[] }
   | { kind: 'passZones'; items: { q: string; n: number; zones: Record<string, number>; player: string }[] }
   | { kind: 'block'; best?: { label: string; slot: string }; weak?: { label: string; slot: string } };
+const arrowOfAct = (a: RallyAct): Arrow | null => (a.x == null || a.y == null ? null : { x1: a.sx ?? a.x, y1: a.sy ?? a.y, x2: a.x, y2: a.y, outcome: a.e === '#' ? 'point' : a.e === '=' || a.e === '/' ? 'error' : 'continue' });
 export interface Block { title: string; who: string; points: string[]; visual?: Visual }
 const pc = (a: number, b: number) => `${b ? Math.round((100 * a) / b) : 0}%`;
 const std = (z: number | null | undefined) => (z == null ? null : STD_ZONE[z] ?? z);
@@ -27,14 +32,22 @@ function dir(start: number | null, end: number | null): string | null {
   return e === 6 || e === 3 ? 'midden' : left.includes(e) ? 'zone ' + e : 'zone ' + e;
 }
 
-interface PStat { n: number; kills: number; errs: number; zones: Map<string, number>; types: Map<string, number>; dirs: Map<string, number>; ends: Map<string, number>; short: number; name: string }
+interface PStat { arrows: Arrow[]; n: number; kills: number; errs: number; zones: Map<string, number>; types: Map<string, number>; dirs: Map<string, number>; ends: Map<string, number>; short: number; name: string }
 
 export function shortScout(tms: TeamMatch[]): Block[] {
   const atk = new Map<number, PStat>(), rec = new Map<number, { n: number; pos: number; err: number; name: string }>();
-  const srv = new Map<number, { n: number; ace: number; err: number; types: Map<string, number>; ends: Map<string, number>; name: string }>();
+  const srv = new Map<number, { n: number; ace: number; err: number; types: Map<string, number>; ends: Map<string, number>; name: string; arrows: Arrow[]; mt: Map<string, number>; mtN: number }>();
+  const recRot = new Map<number, Map<number, { n: number; pos: number }>>();
+  const pressure = new Map<string, number>(); let pressureN = 0;
+  const frontRot = new Map<number, Map<string, number>>();
   const vsEnd = new Map<number, { n: number; k: number }>();
   const slot = new Map<number, Map<string, number>>();
-  for (const { r, me, names } of rallyCtx(tms)) {
+  let lostRun = 0, runSet = 0, runTm: TeamMatch | null = null;
+  for (const { r, me, names, before, tm } of rallyCtx(tms)) {
+    if (r.set !== runSet || tm !== runTm) { lostRun = 0; runSet = r.set; runTm = tm; }
+    if (lostRun >= 3) { const f = r.acts?.find(a => a.t === me && a.k === 'A'); if (f) { inc(pressure, f.n != null ? `#${f.n}${names[f.n] ? ' ' + names[f.n] : ''}` : 'onbekend'); pressureN++; } }
+    lostRun = r.winner === me ? 0 : lostRun + 1;
+    { const rot = me === 'home' ? r.homeRot : r.awayRot, f = r.front?.[me]; if (rot && f && f.every(x => x != null)) { const m = frontRot.get(rot) ?? new Map(); inc(m, f.join(',')); frontRot.set(rot, m); } }
     (r.front?.[me] ?? []).forEach((n, i) => { if (n != null) { const m = slot.get(n) ?? new Map(); inc(m, ['pos 4', 'pos 3', 'pos 2'][i]); slot.set(n, m); } });
     for (const a of r.acts ?? []) {
       if (a.t !== me) { // aanvallen van de andere ploeg tegen hen: waar vallen de punten?
@@ -44,16 +57,23 @@ export function shortScout(tms: TeamMatch[]): Block[] {
       if (a.n == null) continue;
       const name = names[a.n] ?? '';
       if (a.k === 'A') {
-        const o = atk.get(a.n) ?? { n: 0, kills: 0, errs: 0, zones: new Map(), types: new Map(), dirs: new Map(), ends: new Map(), short: 0, name };
+        const o = atk.get(a.n) ?? { arrows: [] as Arrow[], n: 0, kills: 0, errs: 0, zones: new Map(), types: new Map(), dirs: new Map(), ends: new Map(), short: 0, name };
         o.n++; if (a.e === '#') o.kills++; if (a.e === '=' || a.e === '/') o.errs++;
         inc(o.zones, zoneLabel(a.z)); inc(o.types, typeLabel(a.ty));
         const d = dir(a.z, a.ze ?? null); if (d) inc(o.dirs, d);
         const e = std(a.ze); if (e != null) { inc(o.ends, `zone ${e}`); if ([2, 3, 4].includes(e)) o.short++; }
+        { const ar = arrowOfAct(a); if (ar) o.arrows.push(ar); }
         atk.set(a.n, o);
       }
-      if (a.k === 'R') { const o = rec.get(a.n) ?? { n: 0, pos: 0, err: 0, name }; o.n++; if (a.e === '#' || a.e === '+') o.pos++; if (a.e === '=') o.err++; rec.set(a.n, o); }
+      if (a.k === 'R') {
+        const o = rec.get(a.n) ?? { n: 0, pos: 0, err: 0, name }; o.n++; if (a.e === '#' || a.e === '+') o.pos++; if (a.e === '=') o.err++; rec.set(a.n, o);
+        const rot = me === 'home' ? r.homeRot : r.awayRot;
+        if (rot) { const m = recRot.get(rot) ?? new Map(), c = m.get(a.n) ?? { n: 0, pos: 0 }; c.n++; if (a.e === '#' || a.e === '+') c.pos++; m.set(a.n, c); recRot.set(rot, m); }
+      }
       if (a.k === 'S') {
-        const o = srv.get(a.n) ?? { n: 0, ace: 0, err: 0, types: new Map(), ends: new Map(), name };
+        const o = srv.get(a.n) ?? { n: 0, ace: 0, err: 0, types: new Map(), ends: new Map(), name, arrows: [] as Arrow[], mt: new Map(), mtN: 0 };
+        { const ar = arrowOfAct(a); if (ar) o.arrows.push(ar); }
+        if (Math.max(before.me, before.opp) >= (r.set >= 5 ? 12 : 20)) { o.mtN++; inc(o.mt, SERVE[a.ty ?? ''] ?? 'onbekend'); }
         o.n++; if (a.e === '#') o.ace++; if (a.e === '=') o.err++;
         inc(o.types, SERVE[a.ty ?? ''] ?? 'onbekend'); const e = std(a.ze); if (e != null && a.e !== '=') inc(o.ends, `zone ${e}`);
         srv.set(a.n, o);
@@ -79,25 +99,47 @@ export function shortScout(tms: TeamMatch[]): Block[] {
   const soAll = sideOutByServe(tms).zones;
   if (gen.length) out.push({ title: 'Algemeen', who: 'iedereen', points: gen, visual: soAll.length ? { kind: 'court', title: 'Hun side-out per opslagzone', values: Object.fromEntries(soAll.map(z => [Number(z.key.replace('zone ', '')), z.won / z.n])), counts: Object.fromEntries(soAll.map(z => [Number(z.key.replace('zone ', '')), z.n])), lowGood: true } : undefined });
 
+  const dirLabel = (o: PStat, i: number) => { const d = topOf(o.dirs, 2)[i], tot = [...o.dirs.values()].reduce((a, b) => a + b, 0); return d ? `${d[0]} ${pc(d[1], tot)}` : '–'; };
+  const ap = [...atk.entries()].filter(([, o]) => o.n >= 6 && o.arrows.length >= 3).sort((a, b) => b[1].n - a[1].n).slice(0, 8)
+    .map(([n, o]) => ({ label: nm(n, o.name), n: o.n, kill: o.kills / o.n, first: dirLabel(o, 0), second: dirLabel(o, 1), arrows: o.arrows }));
+  if (ap.length) out.push({ title: 'Aanvalsrichting per speler', who: 'blok en verdediging: 1e en 2e voorkeur', points: [], visual: { kind: 'attackerCourts', items: ap } });
+  if (pressureN >= 4) { const t = topOf(pressure, 2); out[0]?.points.push(`Onder druk (na 3 punten tegen): ${t.map(([k, v], i) => (i ? `${k} ${pc(v, pressureN)}` : `**${k} ${pc(v, pressureN)}**`)).join(', ')} van de eerste ballen.`); }
+
   // ---- spelverdeler: hun blok ----
   const bs = blockStats(tms), setP: string[] = [];
+  const slotName = (n: number) => bs.blockers.find(b => b.player === n)?.name ?? atk.get(n)?.name ?? rec.get(n)?.name ?? '';
   const slotOf = (n: number) => { const t = topOf(slot.get(n) ?? new Map(), 1)[0]; return t ? t[0] : '?'; };
   const blk = bs.blockers.map(b => ({ ...b, score: (b.pts * 2 + b.touch) / b.front }));
   const bestB = [...blk].sort((a, b) => b.score - a.score)[0], weakB = [...blk].sort((a, b) => a.score - b.score)[0];
   if (bestB) setP.push(`Sterkste blokker: **${nm(bestB.player, bestB.name)}** (${bestB.pts} blokpunten, ${bestB.touch} aanrakingen in ${bestB.front} rally's), meestal op **${slotOf(bestB.player)}**: daar niet naartoe spelen als het kan.`);
   if (weakB && weakB !== bestB) setP.push(`Zwakste blokker: **${nm(weakB.player, weakB.name)}** (meestal op **${slotOf(weakB.player)}**): aanvallen tegenover hem/haar zoeken.`);
   if (bs.fronts.length >= 2) { const w = bs.fronts[bs.fronts.length - 1]; setP.push(`Zwakste blokvoorlijn: **${w.names}** (tegenstanders scoren daar ${pc(w.oppKill, w.oppAtt)} kills).`); }
-  if (setP.length) out.push({ title: 'Voor de spelverdeler', who: 'spelverdeler', points: setP, visual: { kind: 'block', best: bestB ? { label: nm(bestB.player, bestB.name), slot: slotOf(bestB.player) } : undefined, weak: weakB && weakB !== bestB ? { label: nm(weakB.player, weakB.name), slot: slotOf(weakB.player) } : undefined } });
+  const blkScore = new Map(blk.map(b => [b.player, b.score]));
+  const br = [1, 6, 5, 4, 3, 2].filter(x => frontRot.has(x)).map(rot => {
+    const key = topOf(frontRot.get(rot)!, 1)[0][0], ns = key.split(',').map(Number);
+    const scored = ns.filter(n => blkScore.has(n)), best = scored.sort((a, b) => blkScore.get(b)! - blkScore.get(a)!)[0], weak = scored[scored.length - 1];
+    return { rot, front: ns.map(n => ({ label: nm(n, slotName(n)), tag: (n === best ? 'best' : n === weak && scored.length > 1 ? 'weak' : null) as 'best' | 'weak' | null })) };
+  });
+  if (br.length) out.push({ title: 'Voor de spelverdeler', who: 'spelverdeler: hun voorlijn per rotatie (pos 4 · 3 · 2)', points: setP.slice(2), visual: { kind: 'blockRot', items: br } });
+  else if (setP.length) out.push({ title: 'Voor de spelverdeler', who: 'spelverdeler', points: setP, visual: { kind: 'block', best: bestB ? { label: nm(bestB.player, bestB.name), slot: slotOf(bestB.player) } : undefined, weak: weakB && weakB !== bestB ? { label: nm(weakB.player, weakB.name), slot: slotOf(weakB.player) } : undefined } });
 
   // ---- receptie ----
   const recP: string[] = [];
   const srvTop = [...srv.entries()].filter(([, o]) => o.n >= 5).sort((a, b) => b[1].n - a[1].n).slice(0, 6);
-  const srvVis = srvTop.map(([n, o]) => ({ label: nm(n, o.name), type: topOf(o.types, 1)[0]?.[0] ?? '?', ends: zmap(o.ends), ace: o.ace, err: o.err, n: o.n }));
+  const srvVis = srvTop.map(([n, o]) => ({ label: nm(n, o.name), type: topOf(o.types, 1)[0]?.[0] ?? '?', ends: zmap(o.ends), ace: o.ace, err: o.err, n: o.n, arrows: o.arrows }));
   for (const [n, o] of srvTop) {
     const t = topOf(o.types, 1)[0], e = topOf(o.ends, 2), tot = [...o.ends.values()].reduce((a, b) => a + b, 0);
     recP.push(`**${nm(n, o.name)}**: **${t?.[0] ?? '?'}**${e.length ? `, vooral naar **${e.map(([z, v]) => `${z} (${pc(v, tot)})`).join(' en ')}**` : ''}; ${o.ace} aces, ${o.err} fouten op ${o.n}.`);
   }
-  if (recP.length) out.push({ title: 'Voor de receptie', who: 'receptie-hoeken en libero', points: [], visual: { kind: 'servers', items: srvVis } });
+  const mtP = srvTop.filter(([, o]) => o.mtN >= 3).map(([n, o]) => { const t = topOf(o.mt, 1)[0]; return `Money-time: **${nm(n, o.name)}** serveert dan **${t?.[0]}** (${pc(t?.[1] ?? 0, o.mtN)} van ${o.mtN}).`; });
+  if (recP.length) out.push({ title: 'Voor de receptie', who: 'receptie-hoeken en libero: hun serveerders (pijl = van opslagplaats naar landing)', points: mtP, visual: { kind: 'servers', items: srvVis } });
+  // receptie per rotatie: wie ontvangt en wie is zwak
+  const rr = [1, 6, 5, 4, 3, 2].filter(x => recRot.has(x)).map(rot => {
+    const ps = [...recRot.get(rot)!].filter(([, c]) => c.n >= 2).sort((a, b) => b[1].n - a[1].n).slice(0, 3);
+    const weak = ps.filter(([, c]) => c.n >= 3).sort((a, b) => a[1].pos / a[1].n - b[1].pos / b[1].n)[0]?.[0];
+    return { rot, players: ps.map(([n, c]) => ({ label: nm(n, rec.get(n)?.name ?? ''), n: c.n, pos: c.pos / c.n, weak: n === weak })) };
+  }).filter(x => x.players.length);
+  if (rr.length) out.push({ title: 'Op wie serveren per rotatie', who: 'serveerders: wie ontvangt in elke rotatie (rood = zwakste ontvanger)', points: [], visual: { kind: 'recRot', items: rr } });
 
   // ---- middens ----
   const midP: string[] = [];

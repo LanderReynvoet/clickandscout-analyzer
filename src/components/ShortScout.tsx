@@ -4,6 +4,7 @@ import type { TeamMatch } from '../lib/analysis.ts';
 import { dateFmt } from '../lib/analysis.ts';
 import { shortScout, type Visual, type Zones } from '../lib/shortScout.ts';
 import { GROUPS } from './Patterns.tsx';
+import { Court } from './Court.tsx';
 import { hasActs } from '../lib/patterns.ts';
 
 /** tekst met **bold** */
@@ -30,7 +31,7 @@ export function ShortScout({ tms, team, label, onBack }: { tms: TeamMatch[]; tea
       {!hasActs(tms) ? <section className="card"><p className="small muted">Deze korte scouting vraagt .dvw-bestanden van de matchen van deze tegenstander (eventueel opnieuw importeren).</p></section> : (
         <section className="sgrid">
           {blocks.map(b => (
-            <div className="card sblock" key={b.title}>
+            <div className={`card sblock${b.visual && (b.visual.kind === 'attackerCourts' || b.visual.kind === 'servers') ? ' span-all' : ''}`} key={b.title}>
               <h3>{b.title}</h3>
               <div className="muted small">{b.who}</div>
               {b.visual && <Vis v={b.visual} />}
@@ -68,10 +69,35 @@ function Vis({ v }: { v: Visual }) {
       <div className="vgrid">{v.items.map(s => (
         <div key={s.label} className="vitem">
           <div className="vhead"><strong>{s.label}</strong><span className={`badge t-${s.type.replace(/\W/g, '')}`}>{s.type}</span></div>
-          <MiniCourt small cells={shareCells(s.ends)} />
+          {s.arrows.length >= 3 ? <Court compact arrows={s.arrows} title={`Opslagen van ${s.label}`} /> : <MiniCourt small cells={shareCells(s.ends)} />}
           <div className="small muted">{s.ace} aces · {s.err} fout · {s.n} opsl.</div>
         </div>
       ))}</div>
+    );
+    case 'attackerCourts': return (
+      <div className="vgrid wide">{v.items.map(a => (
+        <div key={a.label} className="vitem">
+          <div className="vhead"><strong>{a.label}</strong><span className="small">kill <strong>{pct(a.kill)}</strong></span></div>
+          <Court compact arrows={a.arrows} title={`Aanvallen van ${a.label}`} />
+          <div className="small">1e: <strong>{a.first}</strong> · 2e: {a.second} <span className="muted">({a.n})</span></div>
+        </div>
+      ))}<div className="small muted" style={{ gridColumn: '1 / -1' }}>Aanvaller links, net in het midden. Groen = punt, rood = fout, grijs = in spel.</div></div>
+    );
+    case 'blockRot': return (
+      <div>{v.items.map(r => (
+        <div key={r.rot} className="brot">
+          <strong>S{r.rot}</strong>
+          {r.front.map((f, i) => <span key={i} className={f.tag ?? ''}>{f.label}</span>)}
+        </div>
+      ))}<div className="small muted">Rood = sterkste blokker (vermijden), groen = zwakste (daar aanvallen). Meest voorkomende voorlijn per rotatie.</div></div>
+    );
+    case 'recRot': return (
+      <div>{v.items.map(r => (
+        <div key={r.rot} className="brot">
+          <strong>S{r.rot}</strong>
+          {r.players.map(p => <span key={p.label} className={p.weak ? 'best' : ''}>{p.label} <span className="small">{pct(p.pos)} ({p.n})</span></span>)}
+        </div>
+      ))}<div className="small muted">Ontvangers per rotatie met % positieve receptie. Rood = hier op serveren.</div></div>
     );
     case 'attackers': return (
       <div>{v.items.map(a => { const tot = Object.values(a.dirs).reduce((x, y) => x + y, 0) || 1; return (
