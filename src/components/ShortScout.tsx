@@ -2,7 +2,8 @@
 import { Fragment, useMemo } from 'react';
 import type { TeamMatch } from '../lib/analysis.ts';
 import { dateFmt } from '../lib/analysis.ts';
-import { shortScout } from '../lib/shortScout.ts';
+import { shortScout, type Visual, type Zones } from '../lib/shortScout.ts';
+import { GROUPS } from './Patterns.tsx';
 import { hasActs } from '../lib/patterns.ts';
 
 /** tekst met **bold** */
@@ -32,11 +33,89 @@ export function ShortScout({ tms, team, label, onBack }: { tms: TeamMatch[]; tea
             <div className="card sblock" key={b.title}>
               <h3>{b.title}</h3>
               <div className="muted small">{b.who}</div>
-              <ul>{b.points.map((p, i) => <li key={i}><Rich text={p} /></li>)}</ul>
+              {b.visual && <Vis v={b.visual} />}
+              {b.points.length > 0 && <ul>{b.points.map((p, i) => <li key={i}><Rich text={p} /></li>)}</ul>}
             </div>
           ))}
         </section>
       )}
     </div>
   );
+}
+
+const LAYOUT = [4, 3, 2, 5, 6, 1];
+const pct = (v: number) => `${Math.round(v * 100)}%`;
+const mix = (c: string, a: number) => `color-mix(in srgb, ${c} ${Math.round(a)}%, transparent)`;
+
+/** klein veld (net boven): 4-3-2 / 5-6-1 */
+function MiniCourt({ cells, small = false }: { cells: Record<number, { bg?: string; main?: string; sub?: string }>; small?: boolean }) {
+  return (
+    <div className={`mcourt${small ? ' small' : ''}`}>
+      <div className="net" />
+      {LAYOUT.map(z => { const c = cells[z] ?? {}; return <div key={z} style={{ background: c.bg }}><span className="zn">{z}</span>{c.main && <strong>{c.main}</strong>}{c.sub && <span className="zs">{c.sub}</span>}</div>; })}
+    </div>
+  );
+}
+function shareCells(z: Zones) {
+  const tot = Object.values(z).reduce((a, b) => a + b, 0), mx = Math.max(1, ...Object.values(z));
+  return Object.fromEntries(LAYOUT.map(k => [k, z[k] ? { bg: mix('var(--accent)', 15 + 70 * z[k] / mx), main: pct(z[k] / tot) } : {}]));
+}
+const DIRS = [{ k: 'lijn', c: 'var(--s1)' }, { k: 'diagonaal', c: 'var(--s2)' }, { k: 'midden', c: 'var(--s3)' }];
+
+function Vis({ v }: { v: Visual }) {
+  switch (v.kind) {
+    case 'servers': return (
+      <div className="vgrid">{v.items.map(s => (
+        <div key={s.label} className="vitem">
+          <div className="vhead"><strong>{s.label}</strong><span className={`badge t-${s.type.replace(/\W/g, '')}`}>{s.type}</span></div>
+          <MiniCourt small cells={shareCells(s.ends)} />
+          <div className="small muted">{s.ace} aces · {s.err} fout · {s.n} opsl.</div>
+        </div>
+      ))}</div>
+    );
+    case 'attackers': return (
+      <div>{v.items.map(a => { const tot = Object.values(a.dirs).reduce((x, y) => x + y, 0) || 1; return (
+        <div key={a.label} className="stack-row">
+          <span><strong>{a.label}</strong> <span className="muted small">({a.n})</span></span>
+          <div className="stack">{DIRS.filter(d => a.dirs[d.k]).map(d => <span key={d.k} style={{ width: `${100 * a.dirs[d.k] / tot}%`, background: d.c }}>{a.dirs[d.k] / tot >= 0.2 ? pct(a.dirs[d.k] / tot) : ''}</span>)}</div>
+          <span className="small">kill <strong>{pct(a.kill)}</strong></span>
+        </div>
+      ); })}
+      <div className="legend">{DIRS.map(d => <span key={d.k}><span className="swatch" style={{ background: d.c }} />{d.k}</span>)}</div></div>
+    );
+    case 'court': {
+      const ok = (z: number) => (v.counts[z] ?? 0) >= 4;
+      const vals = LAYOUT.filter(ok).map(z => v.values[z]), avg = vals.reduce((a, b) => a + b, 0) / Math.max(1, vals.length);
+      const cells = Object.fromEntries(LAYOUT.map(z => { const x = v.values[z]; if (x == null) return [z, {}]; if (!ok(z)) return [z, { sub: `${v.counts[z]}×` }];
+        const target = v.lowGood ? x < avg - 0.05 : x > avg + 0.05, strong = v.lowGood ? x > avg + 0.05 : x < avg - 0.05;
+        return [z, { bg: target ? mix('var(--good)', 45) : strong ? mix('var(--critical)', 30) : 'var(--surface-2)', main: pct(x), sub: `${v.counts[z]}×` }]; }));
+      return <div><div className="small muted" style={{ marginBottom: 4 }}>{v.title}</div><MiniCourt cells={cells} /><div className="small muted">Groen = hier zijn wij in het voordeel.</div></div>;
+    }
+    case 'rotations': return (
+      <div className="rbars">{[1, 6, 5, 4, 3, 2].map(r => { const o = v.items.find(x => x.rot === r); if (!o) return null;
+        const best = Math.max(...v.items.map(x => x.v)), worst = Math.min(...v.items.map(x => x.v));
+        return <div key={r}><span className="rl">S{r}</span><div className="bar"><i style={{ width: `${o.v * 100}%`, background: o.v === best ? 'var(--critical)' : o.v === worst ? 'var(--good)' : 'var(--accent)' }} /></div><span className="small">{o.v === best || o.v === worst ? <strong>{pct(o.v)}</strong> : pct(o.v)}</span></div>; })}
+        <div className="small muted">Punten gewonnen per rotatie (rood = hun sterkste, groen = hun zwakste).</div></div>
+    );
+    case 'rotZones': return (
+      <div>{v.items.map(r => { const tot = GROUPS.reduce((s, g) => s + g.zones.reduce((a, z) => a + (r.zones[z] ?? 0), 0), 0) || 1; return (
+        <div key={r.rot} className="stack-row">
+          <span><strong>S{r.rot}</strong> <span className="muted small">({r.n})</span></span>
+          <div className="stack">{GROUPS.map(g => ({ g, n: g.zones.reduce((a, z) => a + (r.zones[z] ?? 0), 0) })).filter(x => x.n).map(({ g, n }) => <span key={g.g} style={{ width: `${100 * n / tot}%`, background: g.c }}>{n / tot >= 0.2 ? pct(n / tot) : ''}</span>)}</div>
+          <span className="small">{r.player}</span>
+        </div>
+      ); })}
+      <div className="legend">{GROUPS.map(g => <span key={g.g}><span className="swatch" style={{ background: g.c }} />{g.g}</span>)}</div></div>
+    );
+    case 'block': {
+      const slots = ['pos 4', 'pos 3', 'pos 2'];
+      return <div className="frontrow">{slots.map(sl => (
+        <div key={sl} style={{ background: v.best?.slot === sl ? mix('var(--critical)', 30) : v.weak?.slot === sl ? mix('var(--good)', 40) : 'var(--surface-2)' }}>
+          <span className="zs">{sl}</span>
+          {v.best?.slot === sl && <><strong>{v.best.label}</strong><span className="zs">sterkste blok: vermijden</span></>}
+          {v.weak?.slot === sl && <><strong>{v.weak.label}</strong><span className="zs">zwakste blok: hier aanvallen</span></>}
+        </div>
+      ))}<div className="netline">net · hun voorlijn</div></div>;
+    }
+  }
 }

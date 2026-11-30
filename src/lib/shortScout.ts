@@ -3,10 +3,19 @@ import type { TeamMatch } from './analysis.ts';
 import { rallyCtx, sideOutByServe, setterByPass, STD_ZONE, zoneLabel, typeLabel, topOf } from './patterns.ts';
 import { attackByMoment, blockStats, rotationPoints, rotationRallyStats } from './rallies.ts';
 
-export interface Block { title: string; who: string; points: string[] }
+export type Zones = Record<number, number>;
+export type Visual =
+  | { kind: 'servers'; items: { label: string; type: string; ends: Zones; ace: number; err: number; n: number }[] }
+  | { kind: 'attackers'; items: { label: string; n: number; kill: number; dirs: Record<string, number> }[] }
+  | { kind: 'court'; title: string; values: Zones; counts: Zones; lowGood: boolean }
+  | { kind: 'rotations'; items: { rot: number; v: number; n: number }[] }
+  | { kind: 'rotZones'; items: { rot: number; n: number; zones: Record<string, number>; player: string }[] }
+  | { kind: 'block'; best?: { label: string; slot: string }; weak?: { label: string; slot: string } };
+export interface Block { title: string; who: string; points: string[]; visual?: Visual }
 const pc = (a: number, b: number) => `${b ? Math.round((100 * a) / b) : 0}%`;
 const std = (z: number | null | undefined) => (z == null ? null : STD_ZONE[z] ?? z);
 const inc = (m: Map<string, number>, k: string) => m.set(k, (m.get(k) ?? 0) + 1);
+const zmap = (m: Map<string, number>): Zones => Object.fromEntries([...m].map(([k, v]) => [Number(k.replace('zone ', '')), v]));
 const SERVE: Record<string, string> = { Q: 'jump', M: 'jump-float', H: 'float', N: 'float', T: 'float' };
 /** richting vanuit de aanvaller: lijn, diagonaal of midden (zones op het veld van de verdediger) */
 function dir(start: number | null, end: number | null): string | null {
@@ -66,7 +75,8 @@ export function shortScout(tms: TeamMatch[]): Block[] {
   const am = attackByMoment(tms), mt = am.totals['Money-time'];
   const lead = am.players.filter(p => p.by['Money-time'].n > 0).sort((a, b) => b.by['Money-time'].n - a.by['Money-time'].n)[0];
   if (lead && mt >= 6) gen.push(`Money-time (20+): **${pc(lead.by['Money-time'].n, mt)} van de ballen naar #${lead.player} ${lead.name}**.`);
-  if (gen.length) out.push({ title: 'Algemeen', who: 'iedereen', points: gen });
+  const soAll = sideOutByServe(tms).zones;
+  if (gen.length) out.push({ title: 'Algemeen', who: 'iedereen', points: gen, visual: soAll.length ? { kind: 'court', title: 'Hun side-out per opslagzone', values: Object.fromEntries(soAll.map(z => [Number(z.key.replace('zone ', '')), z.won / z.n])), counts: Object.fromEntries(soAll.map(z => [Number(z.key.replace('zone ', '')), z.n])), lowGood: true } : undefined });
 
   // ---- spelverdeler: hun blok ----
   const bs = blockStats(tms), setP: string[] = [];
@@ -76,15 +86,17 @@ export function shortScout(tms: TeamMatch[]): Block[] {
   if (bestB) setP.push(`Sterkste blokker: **${nm(bestB.player, bestB.name)}** (${bestB.pts} blokpunten, ${bestB.touch} aanrakingen in ${bestB.front} rally's), meestal op **${slotOf(bestB.player)}**: daar niet naartoe spelen als het kan.`);
   if (weakB && weakB !== bestB) setP.push(`Zwakste blokker: **${nm(weakB.player, weakB.name)}** (meestal op **${slotOf(weakB.player)}**): aanvallen tegenover hem/haar zoeken.`);
   if (bs.fronts.length >= 2) { const w = bs.fronts[bs.fronts.length - 1]; setP.push(`Zwakste blokvoorlijn: **${w.names}** (tegenstanders scoren daar ${pc(w.oppKill, w.oppAtt)} kills).`); }
-  if (setP.length) out.push({ title: 'Voor de spelverdeler', who: 'spelverdeler', points: setP });
+  if (setP.length) out.push({ title: 'Voor de spelverdeler', who: 'spelverdeler', points: setP, visual: { kind: 'block', best: bestB ? { label: nm(bestB.player, bestB.name), slot: slotOf(bestB.player) } : undefined, weak: weakB && weakB !== bestB ? { label: nm(weakB.player, weakB.name), slot: slotOf(weakB.player) } : undefined } });
 
   // ---- receptie ----
   const recP: string[] = [];
-  for (const [n, o] of [...srv.entries()].filter(([, o]) => o.n >= 5).sort((a, b) => b[1].n - a[1].n).slice(0, 6)) {
+  const srvTop = [...srv.entries()].filter(([, o]) => o.n >= 5).sort((a, b) => b[1].n - a[1].n).slice(0, 6);
+  const srvVis = srvTop.map(([n, o]) => ({ label: nm(n, o.name), type: topOf(o.types, 1)[0]?.[0] ?? '?', ends: zmap(o.ends), ace: o.ace, err: o.err, n: o.n }));
+  for (const [n, o] of srvTop) {
     const t = topOf(o.types, 1)[0], e = topOf(o.ends, 2), tot = [...o.ends.values()].reduce((a, b) => a + b, 0);
     recP.push(`**${nm(n, o.name)}**: **${t?.[0] ?? '?'}**${e.length ? `, vooral naar **${e.map(([z, v]) => `${z} (${pc(v, tot)})`).join(' en ')}**` : ''}; ${o.ace} aces, ${o.err} fouten op ${o.n}.`);
   }
-  if (recP.length) out.push({ title: 'Voor de receptie', who: 'receptie-hoeken en libero', points: recP });
+  if (recP.length) out.push({ title: 'Voor de receptie', who: 'receptie-hoeken en libero', points: [], visual: { kind: 'servers', items: srvVis } });
 
   // ---- middens ----
   const midP: string[] = [];
@@ -94,23 +106,21 @@ export function shortScout(tms: TeamMatch[]): Block[] {
     midP.push(`Midden **${nm(n, o.name)}**: ${o.n} aanvallen, kill ${pc(o.kills, o.n)}; ${t.map(([k, v]) => `${k} ${pc(v, o.n)}`).join(', ')}${e.length ? `; slaat vooral naar **${e.map(([z, v]) => `${z} (${pc(v, tot)})`).join(' en ')}**` : ''}.`);
   }
   const sp = setterByPass(tms);
-  for (const r of sp.rotations.filter(r => r.n >= 4)) {
-    const z = topOf(new Map([...r.zones].filter(([k]) => k !== '?')), 1)[0], t = topOf(r.types, 1)[0], p = topOf(r.players, 1)[0];
-    midP.push(`**S${r.rot}**: ${z ? `${z[0]} ${pc(z[1], r.n)}` : ''}${t ? `, ${t[0]} ${pc(t[1], r.n)}` : ''}${p ? `, vooral **${p[0]}**` : ''}.`);
-  }
-  if (midP.length) out.push({ title: 'Voor de middens', who: 'middenblokkers (wat komt er per rotatie na receptie)', points: midP });
+  const rz = sp.rotations.filter(r => r.n >= 4).map(r => ({ rot: r.rot, n: r.n, zones: Object.fromEntries([...r.zones].filter(([k]) => k !== '?')), player: topOf(r.players, 1)[0]?.[0] ?? '' }));
+  if (midP.length || rz.length) out.push({ title: 'Voor de middens', who: 'middenblokkers: waar gaat de eerste bal na receptie, per rotatie', points: midP, visual: rz.some(r => Object.keys(r.zones).length) ? { kind: 'rotZones', items: rz } : undefined });
 
   // ---- opposite: blok op hun pos 4 + hun opposite ----
   const oppP: string[] = [];
   const outs = [...atk.entries()].filter(([, o]) => o.n >= 6 && mainZone(o) === 'pos 4').sort((a, b) => b[1].n - a[1].n).slice(0, 3);
-  for (const [n, o] of outs) { const d = topOf(o.dirs, 1)[0], dt = [...o.dirs.values()].reduce((a, b) => a + b, 0); oppP.push(`Hun pos 4 **${nm(n, o.name)}**: ${o.n} aanvallen, kill ${pc(o.kills, o.n)}${d ? `, slaat **${d[0]} (${pc(d[1], dt)})**` : ''}.`); }
-  if (oppP.length) out.push({ title: 'Voor de opposite', who: 'opposite (blokt hun pos 4)', points: oppP });
+  const av = (xs: [number, PStat][]) => ({ kind: 'attackers' as const, items: xs.map(([n, o]) => ({ label: nm(n, o.name), n: o.n, kill: o.kills / o.n, dirs: Object.fromEntries(o.dirs) })) });
+  for (const [n] of outs) oppP.push(String(n));
+  if (oppP.length) out.push({ title: 'Voor de opposite', who: 'opposite: blok op hun pos 4', points: [], visual: av(outs) });
 
   // ---- receptie-hoeken als blokkers op pos 4: hun opposite ----
   const hP: string[] = [];
   const opps = [...atk.entries()].filter(([, o]) => o.n >= 6 && ['pos 2', 'pos 1'].includes(mainZone(o) ?? '')).sort((a, b) => b[1].n - a[1].n).slice(0, 2);
-  for (const [n, o] of opps) { const d = topOf(o.dirs, 1)[0], dt = [...o.dirs.values()].reduce((a, b) => a + b, 0); hP.push(`Hun opposite **${nm(n, o.name)}** (${mainZone(o)}): ${o.n} aanvallen, kill ${pc(o.kills, o.n)}${d ? `, slaat **${d[0]} (${pc(d[1], dt)})**` : ''}.`); }
-  if (hP.length) out.push({ title: 'Voor de hoeken (blok op pos 4)', who: 'receptie-hoeken', points: hP });
+  for (const [n] of opps) hP.push(String(n));
+  if (hP.length) out.push({ title: 'Voor de hoeken', who: 'receptie-hoeken: blok op hun opposite', points: [], visual: av(opps) });
 
   // ---- aanvallers: waar scoren tegen hen ----
   const aP: string[] = [];
@@ -121,7 +131,7 @@ export function shortScout(tms: TeamMatch[]): Block[] {
   const front = ends.filter(([z]) => [2, 3, 4].includes(z)), fN = front.reduce((s, [, o]) => s + o.n, 0), fK = front.reduce((s, [, o]) => s + o.k, 0);
   if (fN >= 5) aP.push(`Korte ballen/dropballen (zone 2-3-4): **${pc(fK, fN)} kills** op ${fN}${fK / fN > totK / Math.max(1, totEnd) ? ': loont!' : ': ze dekken die goed af.'}`);
   if (weakB) aP.push(`Aanvallen tegenover **${nm(weakB.player, weakB.name)}** (zwakste blokker).`);
-  if (aP.length) out.push({ title: 'Voor de aanvallers', who: 'alle aanvallers', points: aP });
+  if (aP.length) out.push({ title: 'Voor de aanvallers', who: 'alle aanvallers', points: aP, visual: ends.length ? { kind: 'court', title: 'Kill% van aanvallen tegen hen, per landingszone', values: Object.fromEntries(ends.map(([z, o]) => [z, o.k / o.n])), counts: Object.fromEntries(ends.map(([z, o]) => [z, o.n])), lowGood: false } : undefined });
 
   // ---- rotaties ----
   const rP: string[] = [];
@@ -134,6 +144,6 @@ export function shortScout(tms: TeamMatch[]): Block[] {
   if (rs.length >= 3) { const w = rs.reduce((a, b) => (b.so / b.soN < a.so / a.soN ? b : a)); rP.push(`Zwakste side-out: **S${w.rot}** (${pc(w.so, w.soN)}): daar opslagdruk zetten.`); }
   const rb = rotationRallyStats(tms).filter(r => r.bpN >= 5);
   if (rb.length >= 3) { const b = rb.reduce((a, c) => (c.bp / c.bpN > a.bp / a.bpN ? c : a)); rP.push(`Gevaarlijkste opslagrotatie: **S${b.rot}** (${pc(b.bp, b.bpN)} breaks): receptie extra scherp.`); }
-  if (rP.length) out.push({ title: 'Rotaties', who: 'coach en iedereen', points: rP });
+  if (rP.length) out.push({ title: 'Rotaties', who: 'coach en iedereen', points: rP, visual: { kind: 'rotations', items: rotationPoints(tms).map(r => ({ rot: r.rot, v: r.n ? r.won / r.n : 0, n: r.n })) } });
   return out;
 }

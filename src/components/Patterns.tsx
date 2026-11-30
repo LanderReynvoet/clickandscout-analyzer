@@ -18,7 +18,7 @@ export function Pb({ v, n, good, bad, lowGood = false, bold = false }: { v: numb
 const Key = ({ children }: { children: ReactNode }) => <p className="key">{children}</p>;
 const B = ({ children }: { children: ReactNode }) => <strong>{children}</strong>;
 
-const GROUPS = [
+export const GROUPS = [
   { g: 'pos 4', zones: ['pos 4'], c: 'var(--s1)' }, { g: 'midden', zones: ['midden'], c: 'var(--s2)' },
   { g: 'pos 2', zones: ['pos 2'], c: 'var(--s3)' }, { g: 'pos 1', zones: ['pos 1'], c: 'var(--s4)' },
   { g: 'pos 6 (pipe)', zones: ['pos 6 (pipe)'], c: 'var(--s5)' },
