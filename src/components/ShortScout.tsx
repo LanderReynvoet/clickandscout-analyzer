@@ -109,7 +109,7 @@ function Vis({ v }: { v: Visual }) {
       ))}<div className="small muted" style={{ gridColumn: '1 / -1' }}>Hun veld, net bovenaan. Elke ontvanger staat in de zone waar hij/zij meestal ontvangt, met % positieve receptie. Rood = zwakste ontvanger: daar op serveren.</div></div>
     );
     case 'attackers': return (
-      <div>{v.items.map(a => { const tot = Object.values(a.dirs).reduce((x, y) => x + y, 0) || 1; return (
+      <div>{v.items.map(a => { const tot = DIRS.reduce((x, d) => x + (a.dirs[d.k] ?? 0), 0) || 1; return (
         <div key={a.label} className="stack-row">
           <span><strong>{a.label}</strong> <span className="muted small">({a.n})</span></span>
           <div className="stack">{DIRS.filter(d => a.dirs[d.k]).map(d => <span key={d.k} style={{ width: `${100 * a.dirs[d.k] / tot}%`, background: d.c }}>{a.dirs[d.k] / tot >= 0.2 ? pct(a.dirs[d.k] / tot) : ''}</span>)}</div>

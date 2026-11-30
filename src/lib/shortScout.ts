@@ -148,7 +148,9 @@ export function shortScout(tms: TeamMatch[]): Block[] {
     const t = topOf(o.types, 1)[0], e = topOf(o.ends, 2), tot = [...o.ends.values()].reduce((a, b) => a + b, 0);
     recP.push(`**${nm(n, o.name)}**: **${t?.[0] ?? '?'}**${e.length ? `, vooral naar **${e.map(([z, v]) => `${z} (${pc(v, tot)})`).join(' en ')}**` : ''}; ${o.ace} aces, ${o.err} fouten op ${o.n}.`);
   }
-  const mtP = srvTop.filter(([, o]) => o.mtN >= 3).map(([n, o]) => { const t = topOf(o.mt, 1)[0]; return `Money-time: **${nm(n, o.name)}** serveert **${t?.[0]}**.`; });
+  const mtBy = new Map<string, string[]>();
+  for (const [n, o] of srvTop.filter(([, o]) => o.mtN >= 3)) { const t = topOf(o.mt, 1)[0]?.[0]; if (t) mtBy.set(t, [...(mtBy.get(t) ?? []), `#${n}`]); }
+  const mtP = [...mtBy].map(([t, ns]) => `Money-time: ${ns.length > 1 ? `**${ns.slice(0, -1).join(', ')} en ${ns[ns.length - 1]}** serveren` : `**${ns[0]}** serveert`} **${t}**.`);
   if (recP.length) out.push({ title: 'Voor de receptie', who: 'receptie-hoeken en libero: hun serveerders (pijl = van opslagplaats naar landing)', points: mtP, visual: { kind: 'servers', items: srvVis } });
   // receptie per rotatie: wie ontvangt en wie is zwak
   const rr = [1, 6, 5, 4, 3, 2].filter(x => recRot.has(x)).map(rot => {
@@ -200,7 +202,7 @@ export function shortScout(tms: TeamMatch[]): Block[] {
   const holes = [...ends].sort((a, b) => b[1].k / b[1].n - a[1].k / a[1].n).slice(0, 2).filter(([, o]) => o.k / o.n > totK / Math.max(1, totEnd));
   if (holes.length) aP.push(`Aanvallen naar **${holes.map(([z]) => `zone ${z}`).join(' en ')}**: daar scoren ploegen het meest (${pc(holes[0][1].k, holes[0][1].n)}).`);
   const front = ends.filter(([z]) => [2, 3, 4].includes(z)), fN = front.reduce((s, [, o]) => s + o.n, 0), fK = front.reduce((s, [, o]) => s + o.k, 0);
-  if (fN >= 5) aP.push(fK / fN > totK / Math.max(1, totEnd) ? `Dropballen lonen: **${pc(fK, fN)} kills** kort in zone 2-3-4.` : `Dropballen lonen niet: ze dekken kort goed af (${pc(fK, fN)} kills).`);
+  if (fN >= 5) aP.push(fK / fN > totK / Math.max(1, totEnd) ? `Dropballen lonen: **${pc(fK, fN)} kills** kort in zone 2‑3‑4.` : `Dropballen lonen niet: ze dekken kort goed af (${pc(fK, fN)} kills).`);
   if (weakB) aP.push(`Val aan tegenover **${nm(weakB.player, weakB.name)}**, hun zwakste blokker.`);
   if (aP.length) out.push({ title: 'Voor de aanvallers', who: 'alle aanvallers', points: aP, visual: ends.length ? { kind: 'court', title: 'Kill% van aanvallen tegen hen, per landingszone', values: Object.fromEntries(ends.map(([z, o]) => [z, o.k / o.n])), counts: Object.fromEntries(ends.map(([z, o]) => [z, o.n])), lowGood: false } : undefined });
 

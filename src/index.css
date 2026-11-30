@@ -351,7 +351,7 @@ tr:last-child td { border-bottom: none; }
 .legend-line .lg.bad { background: color-mix(in srgb, var(--critical) 35%, transparent); margin-left: 8px; }
 @media print {
   html, body, main { background: #fff !important; }
-  .sblock { break-inside: auto !important; }
+  .sblock { break-inside: avoid !important; page-break-inside: avoid !important; }
   .sblock h3, .sblock h3 + .muted { break-after: avoid; }
   .vitem, .brot, .stack-row, .rbars > div, .mcourt, .sblock li { break-inside: avoid; }
   .legend-line .lg { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
@@ -414,3 +414,25 @@ ul.concl li::before { content: ''; position: absolute; left: 0; top: 0.62em; wid
 .mcourt .rc { white-space: normal; text-align: center; line-height: 1.25; display: block; }
 .short-scout .vgrid { grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); }
 .short-scout .vgrid > .vitem { min-width: 0; }
+/* afdrukronde: compacte rasters, gelijke kaartjes */
+.short-scout .vhead { flex-wrap: nowrap; white-space: nowrap; min-width: 0; }
+.short-scout .vhead strong { overflow: hidden; text-overflow: ellipsis; }
+.short-scout .vitem.low .court-wrap svg, .short-scout .vitem.low .dircourt { max-width: 280px; }
+.short-scout .rbars .bar i[style*="--critical"], .short-scout .rbars .bar i { opacity: 0.9; }
+@media print {
+  .short-scout .vgrid, .short-scout .span-all .vgrid, .short-scout .span-all .vgrid.wide { grid-template-columns: repeat(4, minmax(0, 1fr)) !important; gap: 10px 14px; }
+  .short-scout .vitem { font-size: 8.5pt; }
+  .short-scout .vitem .court-wrap svg, .short-scout .dircourt { max-width: 100%; }
+  .short-scout .sblock { padding: 10px 0 12px; }
+  .short-scout .sblock-head { margin-bottom: 6px; }
+  .short-scout ul.concl { margin-bottom: 8px; gap: 3px; }
+  .short-scout .split .mcourt > div:not(.net):not(.front-gap) { min-height: 48px; }
+  .short-scout .vgrid:has(.mcourt) { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; }
+  .short-scout .brot { break-inside: avoid; }
+  .short-scout .sblock:has(.brot) > div:last-child { break-inside: avoid; }
+}
+@media print {
+  /* elk blok van de korte scouting blijft op één pagina; flex/grid-ouders breken anders toch */
+  .short-scout, .short-scout .sgrid { display: block !important; }
+  .short-scout .sblock { display: block; margin-bottom: 6px; }
+}
